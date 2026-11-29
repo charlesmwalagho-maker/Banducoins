@@ -12,7 +12,6 @@ exports.handler = async (event) => {
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
   };
-
   if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers: cors, body: "" };
 
   try {
@@ -121,7 +120,7 @@ exports.handler = async (event) => {
           if (referrerUser) {
             startCoins = 200;
             const refKey = normWallet(referrerUser.phone);
-            const refWallet = (await walletsStore.get(refKey, { type: "json" })) || { coins: 100, subcoins: 0, earningCoins: 0 };
+            const refWallet = (await walletsStore.get(refKey, { type: "json" })) || { coins: 100, earningCoins: 0 };
             refWallet.coins = (refWallet.coins || 0) + 100;
             await walletsStore.setJSON(refKey, refWallet);
             const refNotifs = (await notifsStore.get(refKey, { type: "json" })) || [];
@@ -132,7 +131,7 @@ exports.handler = async (event) => {
 
         allUsers.push(newUser);
         await usersStore.setJSON("all_users", allUsers);
-        await walletsStore.setJSON(normWallet(phone), { coins: startCoins, subcoins: 0, earningCoins: 0 });
+        await walletsStore.setJSON(normWallet(phone), { coins: startCoins, earningCoins: 0 });
         const safeUser = { ...newUser }; delete safeUser.passHash;
         return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, user: safeUser, coins: startCoins, referralAwardedTo: referrerUser ? referrerUser.name : null }) };
       }
@@ -156,14 +155,10 @@ exports.handler = async (event) => {
         }
         if (body.name) {
           const ul = body.name.toLowerCase();
-          if (allUsers.find((u, i) => i !== idx && (u.usernameLower || "") === ul)) {
-            return { statusCode: 409, headers: cors, body: JSON.stringify({ error: "Username already taken!" }) };
-          }
+          if (allUsers.find((u, i) => i !== idx && (u.usernameLower || "") === ul)) return { statusCode: 409, headers: cors, body: JSON.stringify({ error: "Username already taken!" }) };
           allUsers[idx].name = body.name; allUsers[idx].usernameLower = ul;
         }
-        ["bio", "avatar", "cover", "location", "website", "type", "isPrivate"].forEach((k) => {
-          if (body[k] !== undefined) allUsers[idx][k] = body[k];
-        });
+        ["bio", "avatar", "cover", "location", "website", "type", "isPrivate"].forEach((k) => { if (body[k] !== undefined) allUsers[idx][k] = body[k]; });
         await usersStore.setJSON("all_users", allUsers);
         const safeUser = { ...allUsers[idx] }; delete safeUser.passHash;
         return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, user: safeUser }) };
@@ -209,7 +204,18 @@ exports.handler = async (event) => {
         const ch = chs.find((c) => c.id === body.channelId);
         if (ch) {
           if (!Array.isArray(ch.subscribers)) ch.subscribers = [];
-          if (!ch.subscribers.includes(body.phone)) ch.subscribers.push(body.phone);
+          if (body.unsub) {
+            ch.subscribers = ch.subscribers.filter((x) => x !== body.phone);
+          } else if (!ch.subscribers.includes(body.phone)) {
+            ch.subscribers.push(body.phone);
+            const price = Number(ch.price || 0);
+            if (price > 0 && ch.owner && ch.owner !== body.phone) {
+              const hostKey = normWallet(ch.owner);
+              const hw = (await walletsStore.get(hostKey, { type: "json" })) || { coins: 100, earningCoins: 0 };
+              hw.earningCoins = (hw.earningCoins || 0) + Math.round(price * 0.75);
+              await walletsStore.setJSON(hostKey, hw);
+            }
+          }
           await channelsStore.setJSON("list", chs);
         }
         return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
@@ -229,6 +235,29 @@ exports.handler = async (event) => {
         cposts.unshift(cp);
         await channelsStore.setJSON("posts", cposts.slice(0, 200));
         return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, post: cp }) };
+      }
+
+      if (action === "channelWatch") {
+        const ownerPhone = String(body.ownerPhone || "").trim();
+        const earn = Number(body.ownerEarn || 0);
+        if (ownerPhone && earn > 0 && ownerPhone !== body.viewerPhone) {
+          const okKey = normWallet(ownerPhone);
+          const ow = (await walletsStore.get(okKey, { type: "json" })) || { coins: 100, earningCoins: 0 };
+          ow.earningCoins = (ow.earningCoins || 0) + earn;
+          await walletsStore.setJSON(okKey, ow);
+        }
+        return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
+      }
+
+      if (action === "channelReact") {
+        const cposts = (await channelsStore.get("posts", { type: "json" })) || [];
+        const cp = cposts.find((x) => x.createdAt === body.createdAt && x.channelId === body.channelId);
+        if (cp) {
+          if (!cp.reactions) cp.reactions = {};
+          cp.reactions[body.emoji] = (cp.reactions[body.emoji] || 0) + 1;
+          await channelsStore.setJSON("posts", cposts);
+        }
+        return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
       }
 
       if (action === "post") {
@@ -380,7 +409,7 @@ exports.handler = async (event) => {
           if (!Array.isArray(l.guestRequests)) l.guestRequests = [];
           if (!Array.isArray(l.activeGuests)) l.activeGuests = [];
 
-          if (body.op === "join" && body.viewerPhone) {
+          if (body.op === "join" && body.viewerPhone && body.viewerPhone !== body.hostPhone) {
             if (!l.viewers.find((v) => v.phone === body.viewerPhone)) {
               l.viewers.unshift({ phone: body.viewerPhone, name: body.viewerName || body.viewerPhone, avatar: body.viewerAvatar || "" });
               l.comments.push({ user: "👋", text: (body.viewerName || body.viewerPhone) + " joined" });
@@ -418,7 +447,7 @@ exports.handler = async (event) => {
             const amt = Number(body.amount);
             const streamerShare = Math.round(amt * 0.75);
             const hostKey = normWallet(body.hostPhone);
-            const hostWallet = (await walletsStore.get(hostKey, { type: "json" })) || { coins: 100, subcoins: 0, earningCoins: 0 };
+            const hostWallet = (await walletsStore.get(hostKey, { type: "json" })) || { coins: 100, earningCoins: 0 };
             hostWallet.earningCoins = (hostWallet.earningCoins || 0) + streamerShare;
             await walletsStore.setJSON(hostKey, hostWallet);
             l.comments.push({ user: body.senderName || "Fan", text: "🎁 sent " + body.label + " (" + amt + " coins)!" });
@@ -434,7 +463,7 @@ exports.handler = async (event) => {
         const phone = String(body.phone || "").trim();
         const coinsAmt = Number(body.coins || 0);
         const ksh = Number(body.ksh || 0);
-        if (!phone || coinsAmt < 10000) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: "Minimum 10,000 coins" }) };
+        if (!phone || coinsAmt <= 0) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: "Enter valid coin amount" }) };
         const queue = (await payoutsStore.get("queue", { type: "json" })) || [];
         queue.unshift({ id: "pay_" + Date.now(), phone, coins: coinsAmt, ksh, status: "pending", at: new Date().toLocaleString() });
         await payoutsStore.setJSON("queue", queue.slice(0, 200));
