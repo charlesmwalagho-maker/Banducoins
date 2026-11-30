@@ -204,9 +204,8 @@ exports.handler = async (event) => {
         const ch = chs.find((c) => c.id === body.channelId);
         if (ch) {
           if (!Array.isArray(ch.subscribers)) ch.subscribers = [];
-          if (body.unsub) {
-            ch.subscribers = ch.subscribers.filter((x) => x !== body.phone);
-          } else if (!ch.subscribers.includes(body.phone)) {
+          if (body.unsub) ch.subscribers = ch.subscribers.filter((x) => x !== body.phone);
+          else if (!ch.subscribers.includes(body.phone)) {
             ch.subscribers.push(body.phone);
             const price = Number(ch.price || 0);
             if (price > 0 && ch.owner && ch.owner !== body.phone) {
@@ -235,6 +234,13 @@ exports.handler = async (event) => {
         cposts.unshift(cp);
         await channelsStore.setJSON("posts", cposts.slice(0, 200));
         return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ ok: true, post: cp }) };
+      }
+
+      if (action === "deleteChannelPost") {
+        const cposts = (await channelsStore.get("posts", { type: "json" })) || [];
+        const kept = cposts.filter((x) => !(x.createdAt === body.createdAt && x.channelId === body.channelId && x.phone === body.phone));
+        await channelsStore.setJSON("posts", kept);
+        return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
       }
 
       if (action === "channelWatch") {
@@ -464,9 +470,29 @@ exports.handler = async (event) => {
         const coinsAmt = Number(body.coins || 0);
         const ksh = Number(body.ksh || 0);
         if (!phone || coinsAmt <= 0) return { statusCode: 400, headers: cors, body: JSON.stringify({ error: "Enter valid coin amount" }) };
+
+        const wKey = normWallet(phone);
+        const w = (await walletsStore.get(wKey, { type: "json" })) || { coins: 100, earningCoins: 0 };
+        w.earningCoins = Math.max(0, Number(w.earningCoins || 0) - coinsAmt);
+        await walletsStore.setJSON(wKey, w);
+
         const queue = (await payoutsStore.get("queue", { type: "json" })) || [];
         queue.unshift({ id: "pay_" + Date.now(), phone, coins: coinsAmt, ksh, status: "pending", at: new Date().toLocaleString() });
         await payoutsStore.setJSON("queue", queue.slice(0, 200));
+        return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ ok: true }) };
+      }
+
+      if (action === "markPayoutPaid") {
+        if (process.env.ADMIN_PASS && body.adminPass !== process.env.ADMIN_PASS) {
+          return { statusCode: 401, headers: cors, body: JSON.stringify({ error: "Wrong admin password" }) };
+        }
+        const queue = (await payoutsStore.get("queue", { type: "json" })) || [];
+        const item = queue.find((x) => x.id === body.id);
+        if (item) {
+          item.status = "paid";
+          item.paidAt = new Date().toLocaleString();
+          await payoutsStore.setJSON("queue", queue);
+        }
         return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
       }
     }
