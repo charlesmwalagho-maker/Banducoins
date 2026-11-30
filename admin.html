@@ -6,19 +6,25 @@
 <style>
 body{font-family:sans-serif;background:#0f172a;color:white;padding:20px;max-width:500px;margin:auto}
 input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
-input{background:#1e293b;color:white}
-button{background:#22c55e;color:white;font-weight:bold}
-.card{background:#1e293b;padding:16px;border-radius:12px;margin-top:10px}
+input{background:#1e293b;color:white}button{background:#22c55e;color:white;font-weight:bold;cursor:pointer}
+.dark{background:#334155}.sm{padding:8px 12px;font-size:13px;width:auto;margin-top:6px}.card{background:#1e293b;padding:14px;border-radius:12px;margin-top:10px}
 </style>
 </head>
 <body>
 <h2>🛡️ Banducoins Admin</h2>
-<p>Approve after you confirm M-Pesa received.</p>
-<input id="phone" placeholder="Player Phone e.g. 0712345678">
-<input id="coins" type="number" placeholder="Coins to add e.g. 100">
+<p>Approve M-Pesa coins, pay out creator requests &amp; view users.</p>
+<input id="phone" placeholder="Player Phone e.g. +254712345678">
+<input id="coins" type="number" placeholder="Coins to add e.g. 450">
 <input id="adminPass" type="password" placeholder="Admin password">
-<button onclick="approve()">Approve & Add Coins</button>
+<button onclick="approve()">✅ Approve &amp; Add Coins</button>
 <div id="msg"></div>
+
+<button class="dark" onclick="loadPayouts()">💸 Load Creator Payout Requests</button>
+<div id="payouts"></div>
+
+<button class="dark" onclick="loadUsers()">👥 Load Registered Users</button>
+<div id="users"></div>
+
 <script>
 async function approve(){
   const phone = document.getElementById('phone').value;
@@ -30,11 +36,33 @@ async function approve(){
     body: JSON.stringify({ phone, coins: Number(coins), adminPass })
   });
   const data = await res.json();
-  if(data.success){
-    document.getElementById('msg').innerHTML = '<div class="card">✅ Approved! New balance: '+data.newBalance+' coins</div>';
-  } else {
-    document.getElementById('msg').innerHTML = '<div class="card">❌ '+ (data.error || 'Failed') +'</div>';
-  }
+  document.getElementById('msg').innerHTML = data.success
+    ? '<div class="card">✅ Approved! New balance: '+data.newBalance+' coins</div>'
+    : '<div class="card">❌ '+ (data.error || 'Failed') +'</div>';
+}
+async function loadPayouts(){
+  const r = await fetch('/.netlify/functions/social?action=payouts');
+  const list = await r.json();
+  document.getElementById('payouts').innerHTML = list.length
+    ? list.map(x => `<div class="card"><b>${x.phone}</b> — ${x.coins} coins = <b>KSH ${x.ksh}</b><br><small>${x.status.toUpperCase()} • ${x.at}</small>${x.status==='pending'?`<br><button class="sm" onclick="markPaid('${x.id}')">✅ Mark Paid</button>`:''}</div>`).join('')
+    : '<div class="card">No payout requests yet.</div>';
+}
+async function markPaid(id){
+  const adminPass = document.getElementById('adminPass').value;
+  const r = await fetch('/.netlify/functions/social', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'markPayoutPaid', id, adminPass })
+  });
+  const d = await r.json();
+  if(!r.ok) alert(d.error || 'Failed');
+  else loadPayouts();
+}
+async function loadUsers(){
+  const r = await fetch('/.netlify/functions/social?action=users');
+  const list = await r.json();
+  document.getElementById('users').innerHTML = `<div class="card">Total Users: <b>${list.length}</b></div>` +
+    list.map(u => `<div class="card"><b>${u.name}</b> (${u.phone})<br><small>${(u.followers||[]).length} followers</small></div>`).join('');
 }
 </script>
 </body>
