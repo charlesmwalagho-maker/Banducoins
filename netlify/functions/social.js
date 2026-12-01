@@ -193,6 +193,7 @@ exports.handler = async (event) => {
 
       if (action === "createChannel") {
         const ch = body.channel || {};
+        ch.price = 0;
         const chs = (await channelsStore.get("list", { type: "json" })) || [];
         chs.unshift(ch);
         await channelsStore.setJSON("list", chs.slice(0, 100));
@@ -205,16 +206,7 @@ exports.handler = async (event) => {
         if (ch) {
           if (!Array.isArray(ch.subscribers)) ch.subscribers = [];
           if (body.unsub) ch.subscribers = ch.subscribers.filter((x) => x !== body.phone);
-          else if (!ch.subscribers.includes(body.phone)) {
-            ch.subscribers.push(body.phone);
-            const price = Number(ch.price || 0);
-            if (price > 0 && ch.owner && ch.owner !== body.phone) {
-              const hostKey = normWallet(ch.owner);
-              const hw = (await walletsStore.get(hostKey, { type: "json" })) || { coins: 100, earningCoins: 0 };
-              hw.earningCoins = (hw.earningCoins || 0) + Math.round(price * 0.75);
-              await walletsStore.setJSON(hostKey, hw);
-            }
-          }
+          else if (!ch.subscribers.includes(body.phone)) ch.subscribers.push(body.phone);
           await channelsStore.setJSON("list", chs);
         }
         return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
@@ -258,9 +250,18 @@ exports.handler = async (event) => {
       if (action === "channelReact") {
         const cposts = (await channelsStore.get("posts", { type: "json" })) || [];
         const cp = cposts.find((x) => x.createdAt === body.createdAt && x.channelId === body.channelId);
-        if (cp) {
+        if (cp && body.phone && body.emoji) {
           if (!cp.reactions) cp.reactions = {};
-          cp.reactions[body.emoji] = (cp.reactions[body.emoji] || 0) + 1;
+          if (!cp.userReactions) cp.userReactions = {};
+          const prev = cp.userReactions[body.phone];
+          if (prev === body.emoji) {
+            cp.reactions[prev] = Math.max(0, (cp.reactions[prev] || 1) - 1);
+            delete cp.userReactions[body.phone];
+          } else {
+            if (prev) cp.reactions[prev] = Math.max(0, (cp.reactions[prev] || 1) - 1);
+            cp.userReactions[body.phone] = body.emoji;
+            cp.reactions[body.emoji] = (cp.reactions[body.emoji] || 0) + 1;
+          }
           await channelsStore.setJSON("posts", cposts);
         }
         return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
@@ -432,18 +433,18 @@ exports.handler = async (event) => {
             l.invitedGuests = l.invitedGuests.filter((g) => g.phone !== body.guestPhone);
             if (!l.activeGuests.find((g) => g.phone === body.guestPhone)) l.activeGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone, avatar: body.guestAvatar || "" });
             if (!l.viewers.find((v) => v.phone === body.guestPhone)) l.viewers.unshift({ phone: body.guestPhone, name: body.guestName || body.guestPhone, avatar: body.guestAvatar || "" });
-            l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " joined as Co-Host!" });
+            l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " joined on camera!" });
             l.comments = l.comments.slice(-60);
           } else if (body.op === "declineInvite" && body.guestPhone) {
             l.invitedGuests = l.invitedGuests.filter((g) => g.phone !== body.guestPhone);
           } else if (body.op === "requestGuest" && body.guestPhone) {
             if (!l.guestRequests.find((g) => g.phone === body.guestPhone)) l.guestRequests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone });
-            l.comments.push({ user: "✋", text: (body.guestName || body.guestPhone) + " requested to join as guest" });
+            l.comments.push({ user: "✋", text: (body.guestName || body.guestPhone) + " requested to join LIVE" });
             l.comments = l.comments.slice(-60);
           } else if (body.op === "approveGuest" && body.guestPhone) {
             l.guestRequests = l.guestRequests.filter((g) => g.phone !== body.guestPhone);
             if (!l.activeGuests.find((g) => g.phone === body.guestPhone)) l.activeGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone });
-            l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " approved as Co-Host!" });
+            l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " approved on camera!" });
             l.comments = l.comments.slice(-60);
           } else if (body.op === "like") {
             l.likes = (l.likes || 0) + 1;
