@@ -31,6 +31,20 @@ exports.handler = async (event) => {
       const q = event.queryStringParameters || {};
       const action = q.action || "";
 
+      if (action === "turn") {
+        const app = (process.env.METERED_APP_NAME || "").trim().replace(/^https?:\/\//, "").replace(/\.metered\.live.*$/, "");
+        const key = (process.env.METERED_API_KEY || "").trim();
+        let ice = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
+        if (app && key) {
+          try {
+            const tr = await fetch(`https://${app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`);
+            const td = await tr.json();
+            if (Array.isArray(td) && td.length) ice = td;
+          } catch (e) {}
+        }
+        return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(ice) };
+      }
+
       if (action === "media" && q.id) {
         const item = await mediaStore.get(q.id, { type: "json" });
         if (!item || !item.data) return { statusCode: 404, body: "Not found" };
@@ -383,7 +397,7 @@ exports.handler = async (event) => {
         lives = lives.filter((l) => l.phone !== body.phone);
         lives.unshift({
           phone: body.phone, name: body.name || body.phone, avatar: body.avatar || "",
-          startedAt: Date.now(), updatedAt: Date.now(), likes: 0,
+          startedAt: Date.now(), updatedAt: Date.now(), likes: 0, guestLimit: Number(body.guestLimit || 0),
           viewers: [], invitedGuests: [], guestRequests: [], activeGuests: [],
           comments: [{ user: "BANDU LIVE", text: "We're notifying your followers that you're LIVE!" }],
           snapshot: body.snapshot || ""
@@ -395,7 +409,12 @@ exports.handler = async (event) => {
       if (action === "livePing") {
         const lives = (await livesStore.get("active", { type: "json" })) || [];
         const l = lives.find((x) => x.phone === body.phone);
-        if (l) { l.updatedAt = Date.now(); if (body.snapshot) l.snapshot = body.snapshot; await livesStore.setJSON("active", lives); }
+        if (l) {
+          l.updatedAt = Date.now();
+          if (body.snapshot) l.snapshot = body.snapshot;
+          if (body.guestLimit !== undefined) l.guestLimit = Number(body.guestLimit);
+          await livesStore.setJSON("active", lives);
+        }
         return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ live: l || null }) };
       }
 
@@ -416,7 +435,9 @@ exports.handler = async (event) => {
           if (!Array.isArray(l.guestRequests)) l.guestRequests = [];
           if (!Array.isArray(l.activeGuests)) l.activeGuests = [];
 
-          if (body.op === "join" && body.viewerPhone && body.viewerPhone !== body.hostPhone) {
+          if (body.op === "setGuestLimit") {
+            l.guestLimit = Math.max(0, Math.min(6, Number(body.guestLimit || 0)));
+          } else if (body.op === "join" && body.viewerPhone && body.viewerPhone !== body.hostPhone) {
             if (!l.viewers.find((v) => v.phone === body.viewerPhone)) {
               l.viewers.unshift({ phone: body.viewerPhone, name: body.viewerName || body.viewerPhone, avatar: body.viewerAvatar || "" });
               l.comments.push({ user: "👋", text: (body.viewerName || body.viewerPhone) + " joined" });
@@ -426,11 +447,13 @@ exports.handler = async (event) => {
             l.viewers = l.viewers.filter((v) => v.phone !== body.viewerPhone);
             l.activeGuests = l.activeGuests.filter((g) => g.phone !== body.viewerPhone);
           } else if (body.op === "inviteGuest" && body.guestPhone) {
+            if ((l.guestLimit || 0) < 1) l.guestLimit = 1;
             if (!l.invitedGuests.find((g) => g.phone === body.guestPhone)) l.invitedGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone });
             l.comments.push({ user: "🎙️", text: "Invited " + (body.guestName || body.guestPhone) + " to join LIVE!" });
             l.comments = l.comments.slice(-60);
           } else if (body.op === "acceptInvite" && body.guestPhone) {
             l.invitedGuests = l.invitedGuests.filter((g) => g.phone !== body.guestPhone);
+            if ((l.guestLimit || 0) < 1) l.guestLimit = 1;
             if (!l.activeGuests.find((g) => g.phone === body.guestPhone)) l.activeGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone, avatar: body.guestAvatar || "" });
             if (!l.viewers.find((v) => v.phone === body.guestPhone)) l.viewers.unshift({ phone: body.guestPhone, name: body.guestName || body.guestPhone, avatar: body.guestAvatar || "" });
             l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " joined on camera!" });
@@ -443,6 +466,7 @@ exports.handler = async (event) => {
             l.comments = l.comments.slice(-60);
           } else if (body.op === "approveGuest" && body.guestPhone) {
             l.guestRequests = l.guestRequests.filter((g) => g.phone !== body.guestPhone);
+            if ((l.guestLimit || 0) < 1) l.guestLimit = 1;
             if (!l.activeGuests.find((g) => g.phone === body.guestPhone)) l.activeGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone });
             l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " approved on camera!" });
             l.comments = l.comments.slice(-60);
@@ -489,11 +513,7 @@ exports.handler = async (event) => {
         }
         const queue = (await payoutsStore.get("queue", { type: "json" })) || [];
         const item = queue.find((x) => x.id === body.id);
-        if (item) {
-          item.status = "paid";
-          item.paidAt = new Date().toLocaleString();
-          await payoutsStore.setJSON("queue", queue);
-        }
+        if (item) { item.status = "paid"; item.paidAt = new Date().toLocaleString(); await payoutsStore.setJSON("queue", queue); }
         return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
       }
     }
