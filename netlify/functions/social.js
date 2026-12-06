@@ -1,9 +1,36 @@
+const crypto = require("crypto");
 const { getStore, connectLambda } = require("@netlify/blobs");
 
 function normWallet(ph) {
   let s = String(ph || "").replace("+", "").replace(/\s/g, "").trim();
   if (s.startsWith("0")) s = "254" + s.slice(1);
   return s;
+}
+
+function b64u(obj) {
+  return Buffer.from(JSON.stringify(obj)).toString("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function makeLiveKitToken(apiKey, apiSecret, opts) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64u({ alg: "HS256", typ: "JWT" });
+  const payload = b64u({
+    iss: apiKey,
+    sub: opts.identity,
+    name: opts.name || opts.identity,
+    iat: now,
+    nbf: now - 10,
+    exp: now + 14400,
+    video: {
+      room: opts.room,
+      roomJoin: true,
+      canPublish: !!opts.canPublish,
+      canSubscribe: true,
+      canPublishData: true
+    }
+  });
+  const sig = crypto.createHmac("sha256", apiSecret).update(header + "." + payload).digest("base64").replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  return header + "." + payload + "." + sig;
 }
 
 exports.handler = async (event) => {
@@ -37,7 +64,7 @@ exports.handler = async (event) => {
         let ice = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
         if (app && key) {
           try {
-            const tr = await fetch(`https://${app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`);
+            const tr = await fetch("https://" + app + ".metered.live/api/v1/turn/credentials?apiKey=" + encodeURIComponent(key));
             const td = await tr.json();
             if (Array.isArray(td) && td.length) ice = td;
           } catch (e) {}
@@ -107,6 +134,21 @@ exports.handler = async (event) => {
     if (event.httpMethod === "POST") {
       const body = JSON.parse(event.body || "{}");
       const action = body.action || "";
+
+      if (action === "livekitToken") {
+        const apiKey = (process.env.LIVEKIT_API_KEY || "").trim();
+        const apiSecret = (process.env.LIVEKIT_API_SECRET || "").trim();
+        if (!apiKey || !apiSecret) {
+          return { statusCode: 500, headers: cors, body: JSON.stringify({ error: "LIVEKIT_API_KEY or LIVEKIT_API_SECRET not set" }) };
+        }
+        const token = makeLiveKitToken(apiKey, apiSecret, {
+          room: String(body.room || "bandu_live"),
+          identity: String(body.identity || "guest_" + Date.now()),
+          name: String(body.name || "User"),
+          canPublish: !!body.canPublish
+        });
+        return { statusCode: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ token, url: "wss://banducoins-kem3ed00.livekit.cloud" }) };
+      }
 
       if (action === "signup") {
         const phone = String(body.phone || "").trim();
@@ -208,7 +250,6 @@ exports.handler = async (event) => {
       if (action === "createChannel") {
         const ch = body.channel || {};
         ch.price = 0;
-        if (ch.allowDownload === undefined) ch.allowDownload = false;
         const chs = (await channelsStore.get("list", { type: "json" })) || [];
         chs.unshift(ch);
         await channelsStore.setJSON("list", chs.slice(0, 100));
@@ -408,8 +449,10 @@ exports.handler = async (event) => {
         lives = lives.filter((l) => l.phone !== body.phone);
         lives.unshift({
           phone: body.phone, name: body.name || body.phone, avatar: body.avatar || "",
-          startedAt: Date.now(), updatedAt: Date.now(), likes: 0, guestLimit: Number(body.guestLimit || 0),
-          viewers: [], invitedGuests: [], guestRequests: [], activeGuests: [], lastGift: null,
+          guestLimit: Number(body.guestLimit || 0),
+          startedAt: Date.now(), updatedAt: Date.now(), likes: 0,
+          viewers: [], invitedGuests: [], guestRequests: [], activeGuests: [],
+          lastGift: null,
           comments: [{ user: "BANDU LIVE", text: "We're notifying your followers that you're LIVE!" }],
           snapshot: body.snapshot || ""
         });
@@ -447,7 +490,7 @@ exports.handler = async (event) => {
           if (!Array.isArray(l.activeGuests)) l.activeGuests = [];
 
           if (body.op === "setGuestLimit") {
-            l.guestLimit = Math.max(0, Math.min(6, Number(body.guestLimit || 0)));
+            l.guestLimit = Number(body.guestLimit || 0);
           } else if (body.op === "join" && body.viewerPhone && body.viewerPhone !== body.hostPhone) {
             if (!l.viewers.find((v) => v.phone === body.viewerPhone)) {
               l.viewers.unshift({ phone: body.viewerPhone, name: body.viewerName || body.viewerPhone, avatar: body.viewerAvatar || "" });
@@ -458,17 +501,14 @@ exports.handler = async (event) => {
             l.viewers = l.viewers.filter((v) => v.phone !== body.viewerPhone);
             l.activeGuests = l.activeGuests.filter((g) => g.phone !== body.viewerPhone);
           } else if (body.op === "inviteGuest" && body.guestPhone) {
-            if ((l.guestLimit || 0) < 1) l.guestLimit = 1;
             if (!l.invitedGuests.find((g) => g.phone === body.guestPhone)) l.invitedGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone });
             l.comments.push({ user: "🎙️", text: "Invited " + (body.guestName || body.guestPhone) + " to join LIVE!" });
             l.comments = l.comments.slice(-60);
-            const gKey = normWallet(body.guestPhone);
-            const gNotifs = (await notifsStore.get(gKey, { type: "json" })) || [];
-            gNotifs.unshift({ from: body.hostPhone, text: "🔴 " + (l.name || body.hostPhone) + " invited you to join their LIVE!", type: "live_invite", time: new Date().toLocaleString(), read: false });
-            await notifsStore.setJSON(gKey, gNotifs.slice(0, 50));
+            const gNotifs = (await notifsStore.get(normWallet(body.guestPhone), { type: "json" })) || [];
+            gNotifs.unshift({ from: body.hostPhone, text: "🔴 " + (l.name || body.hostPhone) + " invited you to join their LIVE!", type: "live_inv", time: new Date().toLocaleString(), read: false });
+            await notifsStore.setJSON(normWallet(body.guestPhone), gNotifs.slice(0, 50));
           } else if (body.op === "acceptInvite" && body.guestPhone) {
             l.invitedGuests = l.invitedGuests.filter((g) => g.phone !== body.guestPhone);
-            if ((l.guestLimit || 0) < 1) l.guestLimit = 1;
             if (!l.activeGuests.find((g) => g.phone === body.guestPhone)) l.activeGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone, avatar: body.guestAvatar || "" });
             if (!l.viewers.find((v) => v.phone === body.guestPhone)) l.viewers.unshift({ phone: body.guestPhone, name: body.guestName || body.guestPhone, avatar: body.guestAvatar || "" });
             l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " joined on camera!" });
@@ -481,7 +521,6 @@ exports.handler = async (event) => {
             l.comments = l.comments.slice(-60);
           } else if (body.op === "approveGuest" && body.guestPhone) {
             l.guestRequests = l.guestRequests.filter((g) => g.phone !== body.guestPhone);
-            if ((l.guestLimit || 0) < 1) l.guestLimit = 1;
             if (!l.activeGuests.find((g) => g.phone === body.guestPhone)) l.activeGuests.push({ phone: body.guestPhone, name: body.guestName || body.guestPhone });
             l.comments.push({ user: "🎙️", text: (body.guestName || body.guestPhone) + " approved on camera!" });
             l.comments = l.comments.slice(-60);
@@ -496,7 +535,7 @@ exports.handler = async (event) => {
             const hostWallet = (await walletsStore.get(hostKey, { type: "json" })) || { coins: 100, earningCoins: 0 };
             hostWallet.earningCoins = (hostWallet.earningCoins || 0) + streamerShare;
             await walletsStore.setJSON(hostKey, hostWallet);
-            l.lastGift = { id: Date.now(), emoji: body.emoji || "🎁", label: body.label, sender: body.senderName || "Fan", type: body.giftType || "float", at: Date.now() };
+            l.lastGift = { id: Date.now(), emoji: body.emoji || "🎁", label: body.label, sender: body.senderName || "Fan", type: body.giftType || "float" };
             l.comments.push({ user: body.senderName || "Fan", text: "🎁 sent " + body.label + " (" + amt + " coins)!" });
             l.comments = l.comments.slice(-60);
           }
@@ -529,7 +568,11 @@ exports.handler = async (event) => {
         }
         const queue = (await payoutsStore.get("queue", { type: "json" })) || [];
         const item = queue.find((x) => x.id === body.id);
-        if (item) { item.status = "paid"; item.paidAt = new Date().toLocaleString(); await payoutsStore.setJSON("queue", queue); }
+        if (item) {
+          item.status = "paid";
+          item.paidAt = new Date().toLocaleString();
+          await payoutsStore.setJSON("queue", queue);
+        }
         return { statusCode: 200, headers: cors, body: JSON.stringify({ ok: true }) };
       }
     }
