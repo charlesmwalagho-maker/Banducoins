@@ -6,6 +6,7 @@
 <title>BANDUCOINS</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
 <script type="importmap">{"imports":{"firebase/app":"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js","firebase/firestore":"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js"}}</script>
 <style>
 *{box-sizing:border-box;font-family:Arial,sans-serif;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -99,7 +100,6 @@ input,textarea,select{width:100%;padding:11px;background:#000;border:1px solid #
 </div>
 </div>
 
-<!-- INBOX TAB (Stories + Live NOW moved here!) -->
 <div id="tab-inbox" class="hidden">
   <div class="card" id="inboxListCard">
     <div class="fb"><h3 class="m0">💬 INBOX</h3><div class="row"><button class="btn danger small m0" onclick="openLiveCountdown()">🔴 Go Live</button><button class="btn dark small m0" onclick="openAppSettings()">⚙️</button><button class="btn dark small m0" onclick="loadUsersFromServer(true);fetchActiveLives()">🔄</button></div></div>
@@ -117,7 +117,6 @@ input,textarea,select{width:100%;padding:11px;background:#000;border:1px solid #
 
 <div id="tab-notifications" class="hidden"><div class="card"><h3>🔔 NOTIFICATIONS</h3><button class="btn dark small" onclick="clearNotifications()">✅ MARK ALL AS READ</button><div id="notifList" style="margin-top:12px"></div></div><div class="card" id="adminReportsCard" style="display:none;border:2px solid #e11d48"><h3>🛡️ ADMIN - PAYOUTS &amp; REPORTS</h3><div id="adminPayoutsList"></div><div id="adminReportsList"></div></div></div>
 
-<!-- CHANNELS TAB (Clean — No Live list here!) -->
 <div id="tab-channels" class="hidden">
   <div class="fb" style="margin-bottom:8px"><h2 class="m0">Channels</h2><button class="btn teal small m0" onclick="$('createChanModal').classList.add('open')">+ Create</button></div>
   <input id="chanSearchInput" placeholder="🔍 Search channels" style="margin-top:0" oninput="renderChannels()">
@@ -163,7 +162,7 @@ input,textarea,select{width:100%;padding:11px;background:#000;border:1px solid #
   <div class="card">
     <p>• <b>What we store:</b> Your `+254` phone number, `@username`, profile info, posts, and coin wallet balances.</p>
     <p>• <b>Password security:</b> Your password is hashed (`SHA-256`) before leaving your phone—nobody can read your raw password.</p>
-    <p>• <b>Server-side keys:</b> Payment and SMS API keys stay locked on the Netlify server, never exposed in the app.</p>
+    <p>• <b>Server-side keys:</b> Payment, SMS, and LiveKit API keys stay locked on the Netlify server, never exposed in the app.</p>
     <p>• <b>Your rights (Kenya Data Protection Act 2019):</b> You can set your profile to Private, block/restrict anyone, delete your posts or stories anytime, and clear local cache.</p>
   </div>
 </div>
@@ -237,11 +236,11 @@ input,textarea,select{width:100%;padding:11px;background:#000;border:1px solid #
 
 <div id="liveOverlay" style="display:none;position:fixed;inset:0;background:#000;z-index:400;flex-direction:column;max-width:480px;margin:auto">
   <div class="fb" style="padding:8px 10px;background:rgba(0,0,0,.8);z-index:10"><span style="background:#e11d48;padding:4px 8px;border-radius:14px;font-weight:900;font-size:11px">🔴 <span id="liveOverlayTimer">00:00:00</span></span><span style="font-size:12px;font-weight:900">❤️ <span id="liveLikeCount">0</span></span><button class="btn dark small m0" onclick="openLiveViewersModal()">👤 <span id="liveViewersCount">0</span></button><div id="liveHostTools" class="row" style="gap:3px"><button class="btn dark small m0" onclick="flipLiveCam()">🔄</button><button class="btn dark small m0" id="liveMicBtn" onclick="toggleLiveMic()">🎙️</button><button class="btn dark small m0" onclick="toggleLiveFilters()">✨</button><button class="btn dark small m0" id="liveGuestBtn" onclick="openLiveGuestModal()">🤝 0</button><button class="btn dark small m0" onclick="minimizeHostLive()">🗕</button></div><button class="btn gold small m0" id="liveUnmuteBtn" style="display:none" onclick="unmuteLiveSound()">🔊 Sound</button><button class="btn dark small m0" id="liveGuestTalkBtn" style="display:none" onclick="toggleViewerCamMic()">📹 Join Cam</button><button class="btn danger small m0" id="liveEndBtn" onclick="stopLive()">⏹ End Live</button></div>
-  <div class="live-stage"><div class="live-host-pane" onclick="likeLive()"><div class="live-gift-pop" id="liveGiftBanner"></div><div class="live-gift-big" id="liveGiftBig">🎁</div><div class="big-heart" id="liveHeartBurst">❤️</div><video id="liveVideo" autoplay playsinline muted style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none"></video><video id="liveHostRaw" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:none"></video><canvas id="liveCanvas" style="width:100%;height:100%;object-fit:cover;display:none"></canvas><video id="liveRemoteVideo" autoplay playsinline style="width:100%;height:100%;object-fit:cover;display:none"></video><img id="liveViewerImg" style="width:100%;height:100%;object-fit:cover;display:none"><audio id="liveGuestAudio" autoplay playsinline style="display:none"></audio></div><div class="live-guests-grid" id="liveGuestsGrid"></div></div>
+  <div class="live-stage"><div class="live-host-pane" onclick="likeLive()"><div class="live-gift-pop" id="liveGiftBanner"></div><div class="live-gift-big" id="liveGiftBig">🎁</div><div class="big-heart" id="liveHeartBurst">❤️</div><video id="liveVideo" autoplay playsinline muted style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none"></video><video id="liveHostRaw" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;display:none"></video><canvas id="liveCanvas" style="width:100%;height:100%;object-fit:cover;display:none"></canvas><video id="liveRemoteVideo" autoplay playsinline style="width:100%;height:100%;object-fit:cover;display:none"></video><img id="liveViewerImg" style="width:100%;height:100%;object-fit:cover;display:none"><audio id="liveGuestAudio" autoplay playsinline style="display:none"></audio><div id="liveAudioContainer" style="display:none"></div></div><div class="live-guests-grid" id="liveGuestsGrid"></div></div>
   <div id="liveFiltersRow" class="filters-row" style="background:#0a0a0a;padding:6px;display:none"></div>
   <div style="padding:8px 12px 12px;background:#050505"><p id="liveInfoNote" class="mut tc" style="font-size:11px;margin:2px 0">Tap screen to ❤️ Like!</p><div class="live-comments" id="liveCommentsBox"></div><div class="row" style="margin-top:6px"><input id="liveCommentInput" placeholder="💬 Comment on LIVE..." style="margin:0"><button class="btn gold small m0" onclick="addLiveComment()">Send</button><button class="btn purple small m0" onclick="$('liveGiftsSheet').classList.add('open')">🎁</button><button class="btn danger small m0" onclick="likeLive()">❤️</button></div></div>
-                                                                                                                                                                                                                                                                                                                     </div>
-                                                                                                                                                                                                                                                                                                                    
+  </div>
+  index.html — PART 2 of 2 (Cloudinary 100 MB Videos + LiveKit Cloud Multi-Guest LIVE)
 
 <script type="module">
 import{initializeApp}from"firebase/app";import{getFirestore,collection,addDoc,getDoc,getDocs,deleteDoc,query,orderBy,onSnapshot,doc,setDoc}from"firebase/firestore";
@@ -252,6 +251,13 @@ window._db=db;window._firebaseReady=fr;window._firestore={collection,addDoc,getD
 <script>
 var $=function(id){return document.getElementById(id);};
 var jpost=function(act,obj){return fetch("/.netlify/functions/social",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({action:act},obj||{}))});};
+var CLOUD_NAME="do6elgjb",CLOUD_PRESET="banducoins";
+async function uploadToCloudinary(file){
+  var fd=new FormData();fd.append("file",file);fd.append("upload_preset",CLOUD_PRESET);fd.append("folder","BANDUCOINS");
+  var r=await fetch("https://api.cloudinary.com/v1_1/"+CLOUD_NAME+"/auto/upload",{method:"POST",body:fd});
+  var d=await r.json();if(!d.secure_url)throw new Error(d.error?d.error.message:"Cloudinary failed");
+  return d.secure_url;
+}
 var JAMENDO_CLIENT_ID="6b629c60",AUDIUS_HOST="https://discoveryprovider.audius.co";
 fetch("https://api.audius.co").then(function(r){return r.json()}).then(function(d){if(d&&d.data&&d.data.length)AUDIUS_HOST=d.data[0];}).catch(function(){});
 function esc(s){return(s===null||s===undefined)?"":String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
@@ -275,7 +281,7 @@ var chatLastRead={};try{chatLastRead=JSON.parse(get("bandu_chat_read","{}"))}cat
 var channels=[];try{channels=JSON.parse(get("bandu_channels","[]"))}catch(e){}
 var channelPosts=[];try{channelPosts=JSON.parse(get("bandu_channel_posts","[]"))}catch(e){}
 var subs=[];try{subs=JSON.parse(get("bandu_subs","[]"))}catch(e){}
-var artistSongs=[];try{artistSongs=JSON.pare(get("bandu_artist_songs","[]"))}catch(e){}
+var artistSongs=[];try{artistSongs=JSON.parse(get("bandu_artist_songs","[]"))}catch(e){}
 var pendingCredits={};try{pendingCredits=JSON.parse(get("bandu_pending_credits","{}"))||{}}catch(e){}
 var notifications=[];try{notifications=JSON.parse(get("bandu_notifications","[]"))}catch(e){}
 var reports=[];try{reports=JSON.parse(get("bandu_reports","[]"))}catch(e){}
@@ -291,12 +297,11 @@ var readReceiptsOn=get("bandu_read_rec","1")==="1",typingIndOn=get("bandu_type_i
 var feedMode="foryou",profileSubTab="posts",publicSubTab="posts",chanTab="all",inboxFilter="all",activeChannelId="",currentStoryIdx=-1,inlineTextColor="#fff";
 var currentUser=get("bandu_phone",""),userName=get("bandu_name","@user"),avatarUrl=get("bandu_avatar",""),userBio=get("bandu_bio",""),userLocation=get("bandu_location","Eldoret, Kenya"),userWebsite=get("bandu_website","banducoins.com"),userType=get("bandu_type","Artist"),userCover=get("bandu_cover",""),userIsPrivate=get("bandu_private","0")==="1";
 var currentCat="All",selectedCoins=450,selectedAmount=20,currentChatPhone="",currentPublicPhone="",tempPostUrl="",tempPostType="image";
-var camStream=null,camFacing='user',camLen=15,camMode='PHOTO',recTimerInt=null,recSecondsLeft=15,liveSeconds=0,liveInt=null,isLiveNow=false,isLiveHost=false,isGuestJoined=false,currentLiveHost="",pendingInviteHost="",liveLikes=0,liveMicOn=true,liveGuestLimit=0,livePingTimer=null,liveStream=null,liveCanvasStream=null,liveViewersList=[],liveActiveGuests=[],liveGuestReqs=[],rtcPeers={},rtcUnsub=null,viewerPC=null,viewerCamStream=null,rtcGen=0,lastGuestRenderKey="",activeGiftAR=null,lastShownGiftId=0;
+var camStream=null,camFacing='user',camLen=15,camMode='PHOTO',recTimerInt=null,recSecondsLeft=15,liveSeconds=0,liveInt=null,isLiveNow=false,isLiveHost=false,isGuestJoined=false,currentLiveHost="",pendingInviteHost="",liveLikes=0,liveMicOn=true,liveGuestLimit=0,livePingTimer=null,liveStream=null,liveCanvasStream=null,liveViewersList=[],liveActiveGuests=[],liveGuestReqs=[],viewerCamStream=null,lastGuestRenderKey="",activeGiftAR=null,lastShownGiftId=0;
+var lkRoom=null,lkVideoPub=null,lkAudioPub=null,lkGuestTracks={};
 var mediaRecorder=null,recordedChunks=[],isRecording=false,currentCommentIndex=-1,beautyBoost=false,feedMuted=false,activeFeedObserver=null,_skipWalletPush=false,chatPollTimer=null;
 var serverUsersCache={},watchedVideos={},activeLives=[],declinedInvites={},trimCandidate=null,studioTexts=[],studioDrawMode=false,studioLines=[],studioBaseImg=null,isDrawing=false;
-var turnIceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
 
-async function loadTurnIceServers(){try{var r=await fetch("/.netlify/functions/social?action=turn");if(r.ok){var d=await r.json();if(Array.isArray(d)&&d.length)turnIceServers=d;}}catch(e){}return turnIceServers;}
 function loadWatchedForUser(ph){if(!ph){watchedVideos={};return;}try{watchedVideos=JSON.parse(get("bandu_watched_"+ph,"{}"));}catch(e){watchedVideos={};}}
 function saveWatchedForUser(){if(currentUser)set("bandu_watched_"+currentUser,JSON.stringify(watchedVideos));}
 function postKey(p){return(p.createdAt||"0")+"_"+(p.phone||"");}
@@ -484,7 +489,19 @@ function buildSongsListHtml(sl,isOwn){if(!sl.length)return'<p class="mut tc" sty
 function buildPostGridHtml(pl){if(!pl.length)return'<p class="mut tc" style="grid-column:1/-1;padding:20px">No posts here yet.</p>';return pl.map(function(p){var ri=myPosts.indexOf(p);if(p.mature)return'<div class="grid-tile"><div class="tile-txt">🔞 18+</div></div>';var inner=(p.url&&p.type==="video")?'<video src="'+p.url+'" muted playsinline></video><span class="grid-type">🎬</span>':(p.url?'<img src="'+p.url+'">':'<div class="tile-txt">'+esc((p.caption||"").slice(0,55))+'</div>');return'<div class="grid-tile" onclick="openPostViewer('+ri+')">'+inner+'<span class="grid-badge">▶ '+(p.views||0)+'</span></div>';}).join("");}
 function renderMyPosts(){var el=$("myPosts"),se=$("mySongsList");if(!el)return;var mine=myPosts.filter(function(p){return p.phone===currentUser&&deletedPostKeys.indexOf(postKey(p))<0;});$("statPosts").innerText=mine.length;$("dashPosts").innerText=mine.length;var l=0,c=0,s=0,v=0;mine.forEach(function(p){l+=p.likes||0;c+=(p.comments||[]).length;s+=p.shares||0;v+=p.views||0;});if($("statTotalLikes"))$("statTotalLikes").innerText=l.toLocaleString();$("dashViews").innerText=v.toLocaleString();$("dashLikes").innerText=l.toLocaleString();$("dashComments").innerText=c.toLocaleString();$("dashShares").innerText=s.toLocaleString();$("dashViewKsh").innerText=(Math.max(0,Math.floor(v/2000000)-claimedViewMilestones)*20000).toLocaleString()+" KSH";if(profileSubTab==="music"){if(se)se.innerHTML=buildSongsListHtml(artistSongs.filter(function(x){return x.artistPhone===currentUser;}),true);}else if(profileSubTab==="saved")el.innerHTML=buildPostGridHtml(myPosts.filter(function(p){return savedPosts.indexOf(postKey(p))>=0&&deletedPostKeys.indexOf(postKey(p))<0;}));else el.innerHTML=buildPostGridHtml(mine);}
 function openArtistSongUploadModal(){if(getFollowersCount()<20000){showToast("🎤 Need 20,000 followers (You have "+getFollowersCount()+")",true);return;}$("artistSongModal").classList.add("open");}
-function uploadArtistSong(){if(getFollowersCount()<20000){showToast("Need 20,000 followers",true);return;}var title=$("artistSongTitle").value.trim(),mins=parseFloat($("artistSongMins").value)||3,file=$("artistAudioFile").files[0],covF=$("artistSongCover").files[0];if(!title||!file){showToast("Enter title & pick audio",true);return;}function done(cov){var r=new FileReader();r.onload=async function(ev){var ns={id:Date.now().toString(),name:title,artist:userName,artistPhone:currentUser,mins:mins,fee:0,cover:cov||avatarUrl||"",audio:ev.target.result,source:"Bandu Artist",createdAt:Date.now()};showToast("⏳ Publishing song...");try{var sr=await jpost("artistSong",{song:ns});if(sr.ok){var sd=await sr.json();if(sd&&sd.song)ns=sd.song;}}catch(e){}artistSongs.unshift(ns);$("artistSongTitle").value="";$("artistSongModal").classList.remove("open");saveAll();setProfileSubTab("music");showToast("🎤 Song published for FREE use!");};r.readAsDataURL(file);}if(covF){var cr=new FileReader();cr.onload=function(cev){compressImage(cev.target.result,240,0.75,done);};cr.readAsDataURL(covF);}else done("");}
+async function uploadArtistSong(){
+  if(getFollowersCount()<20000){showToast("Need 20,000 followers",true);return;}
+  var title=$("artistSongTitle").value.trim(),mins=parseFloat($("artistSongMins").value)||3,file=$("artistAudioFile").files[0],covF=$("artistSongCover").files[0];
+  if(!title||!file){showToast("Enter title & pick audio",true);return;}
+  showToast("⏳ Uploading song...");
+  try{
+    var audioUrl=await uploadToCloudinary(file),covUrl=avatarUrl||"";
+    if(covF)covUrl=await uploadToCloudinary(covF);
+    var ns={id:Date.now().toString(),name:title,artist:userName,artistPhone:currentUser,mins:mins,fee:0,cover:covUrl,audio:audioUrl,source:"Bandu Artist",createdAt:Date.now()};
+    var sr=await jpost("artistSong",{song:ns});if(sr.ok){var sd=await sr.json();if(sd&&sd.song)ns=sd.song;}
+    artistSongs.unshift(ns);$("artistSongTitle").value="";$("artistSongModal").classList.remove("open");saveAll();setProfileSubTab("music");showToast("🎤 Song published for FREE use!");
+  }catch(e){showToast("Upload failed: "+e.message,true);}
+}
 
 function openPostViewer(ri){
   var p=myPosts[ri];if(!p)return;var key=postKey(p),isV=(p.type==="video"),isSv=savedPosts.indexOf(key)>=0;
@@ -566,7 +583,16 @@ function toggleBlockChat(){if(!currentChatPhone)return;if(blockedUsers.indexOf(c
 function reportChatUser(){reports.push({user:currentChatPhone,time:new Date().toLocaleString(),by:currentUser});set("bandu_reports",JSON.stringify(reports));renderNotifications();showToast("🚩 User reported");}
 function renderChatMessages(){var box=$("chatMessages");if(!box)return;var key=chatKey(currentUser,currentChatPhone),q=($("chatMsgSearch")?$("chatMsgSearch").value:"").trim().toLowerCase(),list=(chats[key]||[]).filter(function(m){return!q||(m.text||"").toLowerCase().indexOf(q)>=0;});if(!list.length){box.innerHTML='<p class="mut tc" style="margin-top:40px">'+(q?"No matching messages":"Say hi to start a conversation!")+'</p>';return;}box.innerHTML=list.map(function(m){var med=m.mediaUrl?(m.mediaType==="video"?'<video src="'+m.mediaUrl+'" controls></video>':'<img src="'+m.mediaUrl+'">'):"",ticks=(m.from===currentUser&&readReceiptsOn)?" ✓✓":"";return'<div class="'+(m.from===currentUser?"msg me":"msg them")+'">'+med+esc(m.text||"")+'<div style="text-align:right;opacity:.65;font-size:10px;margin-top:2px">'+esc(m.time)+ticks+'</div></div>';}).join("");box.scrollTop=box.scrollHeight;}
 $("sendMsgBtn").onclick=function(){if(!currentChatPhone)return;var inp=$("chatInput"),txt=inp.value.trim();if(!txt)return;var key=chatKey(currentUser,currentChatPhone),msg={from:currentUser,text:txt,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()};if(!chats[key])chats[key]=[];chats[key].push(msg);chatLastRead[key]=Date.now();inp.value="";saveAll();renderChatMessages();jpost("chat",{key:key,msg:msg}).catch(function(){});};
-$("chatMediaInput").onchange=function(e){var f=e.target.files[0];if(!f)return;if(f.size>2*1024*1024){showToast("Keep chat media under 2MB",true);return;}var r=new FileReader();r.onload=function(ev){function sendM(url,mt){var key=chatKey(currentUser,currentChatPhone),msg={from:currentUser,text:"",mediaUrl:url,mediaType:mt,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()};if(!chats[key])chats[key]=[];chats[key].push(msg);chatLastRead[key]=Date.now();$("chatAttachTray").classList.add("hidden");saveAll();renderChatMessages();jpost("chat",{key:key,msg:msg}).catch(function(){});}if(f.type.indexOf("video")>=0)sendM(ev.target.result,"video");else compressImage(ev.target.result,600,0.75,function(res){sendM(res,"image");});};r.readAsDataURL(f);};
+$("chatMediaInput").onchange=async function(e){
+  var f=e.target.files[0];if(!f)return;
+  if(f.size>50*1024*1024){showToast("Keep chat media under 50MB",true);return;}
+  showToast("⏳ Sending media...");
+  try{
+    var url=await uploadToCloudinary(f),mt=f.type.indexOf("video")>=0?"video":"image";
+    var key=chatKey(currentUser,currentChatPhone),msg={from:currentUser,text:"",mediaUrl:url,mediaType:mt,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()};
+    if(!chats[key])chats[key]=[];chats[key].push(msg);chatLastRead[key]=Date.now();$("chatAttachTray").classList.add("hidden");saveAll();renderChatMessages();jpost("chat",{key:key,msg:msg}).catch(function(){});
+  }catch(err){showToast("Media upload failed: "+err.message,true);}
+};
 $("shareVideoBtn").onclick=function(){var sel=$("sharePostSelect"),mine=myPosts.filter(function(p){return p.phone===currentUser&&deletedPostKeys.indexOf(postKey(p))<0;});if(!mine.length){showToast("Create a post first",true);return;}if(sel.classList.contains("hidden")){sel.innerHTML='<option value="">-- Select post (1 coin) --</option>'+mine.map(function(p,i){return'<option value="'+i+'">'+esc((p.caption||"Post #"+(i+1)).slice(0,40))+'</option>';}).join("");sel.classList.remove("hidden");}else sel.classList.add("hidden");};
 $("sharePostSelect").onchange=function(){var idx=this.value;if(idx==="")return;var mine=myPosts.filter(function(p){return p.phone===currentUser&&deletedPostKeys.indexOf(postKey(p))<0;}),p=mine[parseInt(idx)];if(!p)return;if(coins<1){showToast("Need 1 coin",true);return;}coins-=1;p.shares=(p.shares||0)+1;var key=chatKey(currentUser,currentChatPhone),msg={from:currentUser,text:"📤 Shared post: "+(p.caption||"My video/photo"),mediaUrl:p.url||"",mediaType:p.type||"image",time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()};if(!chats[key])chats[key]=[];chats[key].push(msg);chatLastRead[key]=Date.now();this.classList.add("hidden");$("chatAttachTray").classList.add("hidden");saveAll();renderChatMessages();showToast("📤 Shared (-1 coin)");jpost("chat",{key:key,msg:msg}).catch(function(){});};
 
@@ -588,15 +614,23 @@ function renderStudioCanvas(it){if(!studioBaseImg)return;var sc=$("studioCanvas"
 function saveStudioLocal(){if(tempPostType==="image"&&studioBaseImg){renderStudioCanvas(true);triggerDownload($("studioCanvas").toDataURL("image/jpeg",0.9),"bandu_edit.jpg");showToast("⬇️ Saved!");}}
 async function postFromStudio(pType){
   var cap=$("caption").value.trim(),cat=$("category").value;if(isMaturePost(cap,cat)){showToast("❌ Mature content goes to Channel only.",true);return;}
-  if(tempPostType==="image"&&studioBaseImg){renderStudioCanvas(true);tempPostUrl=$("studioCanvas").toDataURL("image/jpeg",0.82);}
-  if(!cap&&!tempPostUrl){showToast("Add media or caption",true);return;}if(coins<5){showToast("Need 5 coins",true);return;}coins-=5;
+  if(tempPostType==="image"&&studioBaseImg){renderStudioCanvas(true);tempPostUrl=$("studioCanvas").toDataURL("image/jpeg",0.82);window._tempPostFile=null;}
+  if(!cap&&!tempPostUrl&&!window._tempPostFile){showToast("Add media or caption",true);return;}if(coins<5){showToast("Need 5 coins",true);return;}
+  stopAllPostMusic();showToast("⏳ Uploading...");
+  var finalUrl=tempPostUrl;
+  if(window._tempPostFile){
+    try{finalUrl=await uploadToCloudinary(window._tempPostFile);}
+    catch(e){showToast("Video upload failed: "+e.message,true);return;}
+  }else if(finalUrl&&finalUrl.indexOf("data:")===0){
+    try{var bl=await(await fetch(finalUrl)).blob();finalUrl=await uploadToCloudinary(bl);}catch(e){}
+  }
+  coins-=5;
   var uo=(tempPostType==="video"&&!selectedMusic),rm=(selectedMusic&&selectedMusic.source!=="Phone")?selectedMusic.audio:"";
-  var np={phone:currentUser,user:userName,caption:cap,category:cat,url:tempPostUrl,type:tempPostType,music:selectedMusic?(selectedMusic.name+" - "+selectedMusic.artist):(uo?("Original sound - "+userName):""),musicName:selectedMusic?selectedMusic.name:(uo?("Original sound - "+userName):""),musicArtist:selectedMusic?selectedMusic.artist:userName,musicUrl:rm,musicSource:selectedMusic?selectedMusic.source:(uo?"Original":""),musicArtistPhone:selectedMusic?(selectedMusic.artistPhone||""):currentUser,musicFee:0,musicStart:selectedMusic?(selectedMusic.start||0):0,musicEnd:selectedMusic?(selectedMusic.end||0):0,musicIsVideo:uo,filterId:selectedFilter?selectedFilter.id:"none",filterName:selectedFilter?selectedFilter.name:"No effect",time:new Date().toLocaleString(),createdAt:Date.now(),likes:0,views:0,comments:[],likedBy:[],likedByUsers:[],viewedBy:[],shares:0,isChannelOnly:false,mature:false,postType:pType};
-  stopAllPostMusic();showToast("⏳ Publishing...");
+  var np={phone:currentUser,user:userName,caption:cap,category:cat,url:finalUrl,type:tempPostType,music:selectedMusic?(selectedMusic.name+" - "+selectedMusic.artist):(uo?("Original sound - "+userName):""),musicName:selectedMusic?selectedMusic.name:(uo?("Original sound - "+userName):""),musicArtist:selectedMusic?selectedMusic.artist:userName,musicUrl:rm,musicSource:selectedMusic?selectedMusic.source:(uo?"Original":""),musicArtistPhone:selectedMusic?(selectedMusic.artistPhone||""):currentUser,musicFee:0,musicStart:selectedMusic?(selectedMusic.start||0):0,musicEnd:selectedMusic?(selectedMusic.end||0):0,musicIsVideo:uo,filterId:selectedFilter?selectedFilter.id:"none",filterName:selectedFilter?selectedFilter.name:"No effect",time:new Date().toLocaleString(),createdAt:Date.now(),likes:0,views:0,comments:[],likedBy:[],likedByUsers:[],viewedBy:[],shares:0,isChannelOnly:false,mature:false,postType:pType};
   try{var sr=await jpost("post",{post:np});if(sr.ok){var sd=await sr.json();if(sd&&sd.post)np=sd.post;}}catch(e){}
   if(np.musicIsVideo&&!np.musicUrl)np.musicUrl=np.url;myPosts.unshift(np);
   if(window._firebaseReady&&window._db&&(np.url||"").length<900000){try{const{collection,addDoc}=window._firestore;const ref=await addDoc(collection(window._db,"posts"),np);np._serverId=ref.id;}catch(e){}}
-  tempPostUrl="";$("caption").value="";saveAll();closeStudio();renderStories();renderFeed();
+  tempPostUrl="";window._tempPostFile=null;$("caption").value="";saveAll();closeStudio();renderStories();renderFeed();
   if(pType==="permanent")$("afterPostModal").classList.add("open");else showToast("➕ Posted to Story (-5 coins • Seen in Inbox)");
 }
 
@@ -665,11 +699,34 @@ $("chatBgInput").onchange=function(e){var f=e.target.files[0];if(!f)return;var r
 $("chanBgInput").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){compressImage(ev.target.result,800,0.75,function(res){chanWall=res;set("bandu_chan_wall",res);applyWallpapers();showToast("📢 Channel wallpaper saved!");});};r.readAsDataURL(f);};
 $("bProfile").onclick=function(){showTab("profile");};$("bInbox").onclick=function(){showTab("inbox");};$("bSpend").onclick=function(){showTab("spend");};$("bChannels").onclick=function(){showTab("channels");};$("goCoinsBtn").onclick=function(){showTab("coins");};$("goChannelsBtn").onclick=function(){showTab("channels");};
 document.querySelectorAll(".chip[data-cat]").forEach(function(c){c.onclick=function(){document.querySelectorAll(".chip[data-cat]").forEach(function(x){x.classList.remove("active")});c.classList.add("active");currentCat=c.getAttribute("data-cat");renderFeed();};});
-$("postFile").onchange=function(e){var f=e.target.files[0];if(!f)return;if(f.size>4*1024*1024){showToast("Keep media under 4MB",true);return;}var r=new FileReader();r.onload=function(ev){if(f.type.indexOf("video")>=0){closeBanduCamera();openStudio(ev.target.result,"video");}else{compressImage(ev.target.result,720,0.8,function(res){closeBanduCamera();openStudio(res,"image");});}};r.readAsDataURL(f);};
+$("postFile").onchange=function(e){var f=e.target.files[0];if(!f)return;if(f.size>100*1024*1024){showToast("Max video size 100MB",true);return;}window._tempPostFile=f;var objUrl=URL.createObjectURL(f);closeBanduCamera();openStudio(objUrl,f.type.indexOf("video")>=0?"video":"image");};
 
 $("createChannelBtn").onclick=function(){var f=getFollowersCount();if(f<10000){showToast("Need 10,000 followers to create a channel (You have "+f+")",true);return;}var nm=$("channelName").value.trim(),desc=$("channelDesc").value.trim();if(!nm||containsBadContent(nm)||containsBadContent(desc)){showToast("Enter valid channel name",true);return;}var ch={id:Date.now().toString(),name:nm,desc:desc,price:0,allowDownload:false,owner:currentUser,ownerName:userName,subscribers:[],createdAt:Date.now()};channels.unshift(ch);$("channelName").value="";$("channelDesc").value="";$("createChanModal").classList.remove("open");saveAll();renderChannels();jpost("createChannel",{channel:ch}).catch(function(){});showToast("📢 Channel created: "+nm);};
-$("chanFile").onchange=function(e){var f=e.target.files[0];if(!f)return;if(f.size>4*1024*1024){showToast("Keep channel video/photo under 4MB",true);return;}var r=new FileReader();r.onload=function(ev){$("cdMediaBadge").classList.remove("hidden");$("cdMediaName").innerText="📎 "+f.name;if(f.type.indexOf("video")>=0){window._chanUrl=ev.target.result;window._chanType="video";var tv=document.createElement("video");tv.src=ev.target.result;tv.onloadedmetadata=function(){window._chanDur=Math.round(tv.duration||10);var tier=getChannelTier(window._chanDur);$("chanTierSelect").value=tier.cost+"|"+tier.earn;};}else compressImage(ev.target.result,720,0.78,function(res){window._chanUrl=res;window._chanType="image";window._chanDur=0;$("chanTierSelect").value="5|1";});};r.readAsDataURL(f);};
-$("postChannelBtn").onclick=async function(){if(!activeChannelId)return;var cap=$("chanCaption").value.trim(),isM=($("chanMature").value==="mature")||isMaturePost(cap,"");if(!cap&&!window._chanUrl){showToast("Write text or attach photo/video",true);return;}var parts=$("chanTierSelect").value.split("|"),cost=parseInt(parts[0],10)||5,earn=parseInt(parts[1],10)||1;if(coins<cost){showToast("Need "+cost+" Coins to post",true);return;}coins-=cost;var cp={channelId:activeChannelId,phone:currentUser,user:userName,caption:cap,url:window._chanUrl||"",type:window._chanType||"image",durSec:window._chanDur||0,cost:cost,ownerEarn:earn,reactions:{},userReactions:{},time:new Date().toLocaleString(),createdAt:Date.now(),isChannelOnly:true,mature:isM};showToast("⏳ Posting...");try{var sr=await jpost("channelPost",{post:cp});if(sr.ok){var sd=await sr.json();if(sd&&sd.post)cp=sd.post;}else{showToast("Upload failed (keep video <4MB)",true);coins+=cost;saveAll();return;}}catch(e){showToast("Server error",true);coins+=cost;saveAll();return;}channelPosts.unshift(cp);window._chanUrl="";window._chanDur=0;$("chanCaption").value="";$("cdMediaBadge").classList.add("hidden");saveAll();openChannelDetail(activeChannelId);renderChannels();showToast("📤 Posted (-"+cost+" Coins)");};
+$("chanFile").onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  if(f.size>100*1024*1024){showToast("Max size 100MB",true);return;}
+  window._chanFile=f;$("cdMediaBadge").classList.remove("hidden");$("cdMediaName").innerText="📎 "+f.name+" ("+(f.size/1048576).toFixed(1)+" MB)";
+  if(f.type.indexOf("video")>=0){
+    window._chanType="video";var tv=document.createElement("video");tv.src=URL.createObjectURL(f);
+    tv.onloadedmetadata=function(){window._chanDur=Math.round(tv.duration||10);var tier=getChannelTier(window._chanDur);$("chanTierSelect").value=tier.cost+"|"+tier.earn;};
+  }else{window._chanType="image";window._chanDur=0;$("chanTierSelect").value="5|1";}
+};
+$("postChannelBtn").onclick=async function(){
+  if(!activeChannelId)return;var cap=$("chanCaption").value.trim(),isM=($("chanMature").value==="mature")||isMaturePost(cap,"");
+  if(!cap&&!window._chanFile){showToast("Write text or attach photo/video",true);return;}
+  var parts=$("chanTierSelect").value.split("|"),cost=parseInt(parts[0],10)||5,earn=parseInt(parts[1],10)||1;
+  if(coins<cost){showToast("Need "+cost+" Coins to post",true);return;}
+  showToast("⏳ Uploading to channel...");
+  var mediaUrl="";
+  if(window._chanFile){
+    try{mediaUrl=await uploadToCloudinary(window._chanFile);}
+    catch(err){showToast("Upload failed: "+err.message,true);return;}
+  }
+  coins-=cost;
+  var cp={channelId:activeChannelId,phone:currentUser,user:userName,caption:cap,url:mediaUrl,type:window._chanType||"image",durSec:window._chanDur||0,cost:cost,ownerEarn:earn,reactions:{},userReactions:{},time:new Date().toLocaleString(),createdAt:Date.now(),isChannelOnly:true,mature:isM};
+  try{var sr=await jpost("channelPost",{post:cp});if(sr.ok){var sd=await sr.json();if(sd&&sd.post)cp=sd.post;}}catch(e){showToast("Server error",true);coins+=cost;saveAll();return;}
+  channelPosts.unshift(cp);window._chanFile=null;window._chanDur=0;$("chanCaption").value="";$("cdMediaBadge").classList.add("hidden");saveAll();openChannelDetail(activeChannelId);renderChannels();showToast("📤 Posted (-"+cost+" Coins)");
+};
 
 $("payBtn").onclick=async function(){if(!selectedAmount||!selectedCoins){showToast("Tap package",true);return;}var rawPhone=(currentUser||$("payPhone").value||"").toString().replace("+","").trim();if(rawPhone.length<12){showToast("Phone missing",true);return;}var btn=$("payBtn");btn.disabled=true;btn.innerText="⏳ CONNECTING...";try{var res=await fetch("/.netlify/functions/pesapal-order",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:selectedAmount,phone:rawPhone,coins:selectedCoins,type:"coin"})}),data=await res.json();if(data.redirect_url){try{localStorage.setItem("bandu_pending",JSON.stringify({coins:selectedCoins,amount:selectedAmount,type:"coin",phone:rawPhone,orderTrackingId:data.order_tracking_id||"",time:Date.now()}));}catch(e){}window.location.href=data.redirect_url;}else{btn.disabled=false;btn.innerText="💳 PAY NOW WITH M-PESA";showToast("Pesapal error",true);$("payMsg").innerText=JSON.stringify(data).slice(0,300);}}catch(e){btn.disabled=false;btn.innerText="💳 PAY NOW WITH M-PESA";showToast("Network error",true);}};
 async function verifyPendingPayment(){try{var pending=null;try{pending=JSON.parse(localStorage.getItem("bandu_pending")||"null");}catch(e){}var p=new URLSearchParams(window.location.search),tid=p.get("OrderTrackingId")||p.get("orderTrackingId")||p.get("order_id")||(pending&&pending.orderTrackingId)||"";if(!tid)return;var credited=[];try{credited=JSON.parse(localStorage.getItem("bandu_credited_orders")||"[]");}catch(e){}if(credited.indexOf(tid)>=0){localStorage.removeItem("bandu_pending");return;}var res=await fetch("/.netlify/functions/pesapal-verify?orderTrackingId="+encodeURIComponent(tid)),data=await res.json(),sd=String(data.payment_status_description||"").toLowerCase(),ca=parseInt(data.credits||(pending&&pending.coins)||0,10),ok=!pending||Number(data.amount)>=Number(pending.amount);if((sd==="completed"||data.status_code===1)&&ca>0&&ok){coins+=ca;set("bandu_srv_coins",(parseInt(get("bandu_srv_coins","0"),10)||0)+ca);credited.push(tid);localStorage.setItem("bandu_credited_orders",JSON.stringify(credited));localStorage.removeItem("bandu_pending");addNotification(currentUser,"✅ Payment Confirmed: +"+ca+" Coins","pay");_skipWalletPush=true;saveAll();_skipWalletPush=false;showToast("✅ +"+ca+" Coins added!");if(window.history&&window.history.replaceState)window.history.replaceState({},document.title,window.location.pathname);}else if(sd==="failed"||sd==="invalid"||sd==="reversed"){localStorage.removeItem("bandu_pending");showToast("❌ Payment "+data.payment_status_description,true);}}catch(e){}}
@@ -682,7 +739,7 @@ function cycleBeauty(){beautyBoost=!beautyBoost;showToast(beautyBoost?"🪞 Beau
 function nextFilter(){selectedFilterIndex=(selectedFilterIndex+1)%FILTERS.length;selectFilter(selectedFilterIndex);}
 async function startBanduCam(){try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing},audio:false});var v=$("camVideo");v.srcObject=camStream;v.play();drawFilteredFrame("camVideo","camCanvas",function(){return $("cameraPage").style.display==="flex";});}catch(e){showToast("Camera permission needed",true);}}
 function lmPoint(idx,w,h){if(latestLandmarks&&latestLandmarks[idx]){var rx=latestLandmarks[idx].x;return{x:(camFacing==="user"?(1-rx):rx)*w,y:latestLandmarks[idx].y*h};}return null;}
-function drawARFilter(ctx,w,h,arType,t,giftAr){var lE=lmPoint(33,w,h),lI=lmPoint(133,w,h),rI=lmPoint(362,w,h),rE=lmPoint(263,w,h),nose=lmPoint(1,w,h),fh=lmPoint(10,w,h),lEd=lmPoint(234,w,h),rEd=lmPoint(454,w,h),lt=lmPoint(13,w,h),lb=lmPoint(14,w,h),lC=lmPoint(205,w,h),rC=lmPoint(425,w,h),le,re,fw,fH,cx,cy,ang=0,mo=false;if(lE&&lI&&rE&&rI&&nose&&fh&&lEd&&rEd){le={x:(lE.x+lI.x)/2,y:(lE.y+lI.y)/2};re={x:(rE.x+rI.x)/2,y:(rE.y+rI.y)/2};if(le.x>re.x){var tmp=le;le=re;re=tmp;}fw=Math.hypot(rEd.x-lEd.x,rEd.y-lEd.y);fH=fw*1.25;cx=(le.x+re.x)/2;cy=(le.y+re.y)/2;ang=Math.atan2(re.y-le.y,re.x-le.x);if(lt&&lb)mo=Math.hypot(lt.x-lb.x,lt.y-lb.y)>fw*0.045;}else{fw=w*0.44;fH=fw*1.25;le={x:w*0.38,y:h*0.42};re={x:w*0.62,y:h*0.42};cx=w*0.5;cy=h*0.42;nose={x:w*0.5,y:h*0.50};fh={x:w*0.5,y:h*0.26};lC={x:w*0.35,y:h*0.53};rC={x:w*0.65,y:h*0.53};lb={x:w*0.5,y:h*0.60};}ctx.save();if(arType==="shades"){ctx.translate(cx,cy);ctx.rotate(ang);var sw=fw*0.36,sh=fw*0.20,gap=fw*0.08;ctx.fillStyle="rgba(10,10,15,0.9)";ctx.strokeStyle="#facc15";ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(-gap/2-sw,-sh/2,sw,sh,sh*0.3);ctx.fill();ctx.stroke();ctx.beginPath();ctx.roundRect(gap/2,-sh/2,sw,sh,sh*0.3);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-gap/2,-sh*0.1);ctx.lineTo(gap/2,-sh*0.1);ctx.stroke();}else if(arType==="puppy"){ctx.translate(fh.x,fh.y);ctx.rotate(ang);ctx.fillStyle="#8b5a2b";ctx.beginPath();ctx.ellipse(-fw*0.48,-fH*0.02,fw*0.16,fH*0.28,-0.35,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(fw*0.48,-fH*0.02,fw*0.16,fH*0.28,0.35,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();ctx.translate(nose.x,nose.y);ctx.rotate(ang);ctx.fillStyle="#1a1a1a";ctx.beginPath();ctx.ellipse(0,0,fw*0.13,fw*0.09,0,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();var mp=lb||{x:nose.x,y:nose.y+fw*0.26};ctx.translate(mp.x,mp.y);ctx.rotate(ang);var tl=mo?fw*0.30:fw*0.14+Math.sin(t*6)*fw*0.02;ctx.fillStyle="#ff5c8a";ctx.beginPath();ctx.roundRect(-fw*0.09,0,fw*0.18,tl,fw*0.09);ctx.fill();}else if(arType==="hearts"){var hs=fw*0.19*(1+Math.sin(t*7)*0.14);ctx.font=Math.round(hs)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("❤️",le.x,le.y);ctx.fillText("❤️",re.x,re.y);}else if(arType==="crown"){ctx.translate(fh.x,fh.y-fw*0.24);ctx.rotate(ang);ctx.font=Math.round(fw*0.48)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("👑",0,0);}else if(arType==="butterfly"){ctx.translate(fh.x,fh.y-fw*0.16);ctx.rotate(ang);ctx.font=Math.round(fw*0.18)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";for(var bi=0;bi<5;bi++){var ba=-2.6+bi*0.65;ctx.fillText("🦋",Math.cos(ba)*(fw*0.44),Math.sin(ba)*(fw*0.24)+Math.sin(t*6+bi)*6);}}else if(arType==="laser"){[le,re].forEach(function(eye){var grad=ctx.createLinearGradient(eye.x,eye.y,eye.x,h);grad.addColorStop(0,"rgba(255,255,255,0.95)");grad.addColorStop(0.15,"rgba(255,40,40,0.9)");grad.addColorStop(1,"rgba(255,0,80,0)");ctx.strokeStyle=grad;ctx.lineWidth=fw*0.09;ctx.beginPath();ctx.moveTo(eye.x,eye.y);ctx.lineTo(eye.x+(eye===le?-w*0.08:w*0.08),h);ctx.stroke();});}
+function drawARFilter(ctx,w,h,arType,t,giftAr){var lE=lmPoint(33,w,h),lI=lmPoint(133,w,h),rI=lmPoint(362,w,h),rE=lmPoint(263,w,h),nose=lmPoint(1,w,h),fh=lmPoint(10,w,h),lEd=lmPoint(234,w,h),rEd=lmPoint(454,w,h),lt=lmPoint(13,w,h),lb=lmPoint(14,w,h),le,re,fw,fH,cx,cy,ang=0,mo=false;if(lE&&lI&&rE&&rI&&nose&&fh&&lEd&&rEd){le={x:(lE.x+lI.x)/2,y:(lE.y+lI.y)/2};re={x:(rE.x+rI.x)/2,y:(rE.y+rI.y)/2};if(le.x>re.x){var tmp=le;le=re;re=tmp;}fw=Math.hypot(rEd.x-lEd.x,rEd.y-lEd.y);fH=fw*1.25;cx=(le.x+re.x)/2;cy=(le.y+re.y)/2;ang=Math.atan2(re.y-le.y,re.x-le.x);if(lt&&lb)mo=Math.hypot(lt.x-lb.x,lt.y-lb.y)>fw*0.045;}else{fw=w*0.44;fH=fw*1.25;le={x:w*0.38,y:h*0.42};re={x:w*0.62,y:h*0.42};cx=w*0.5;cy=h*0.42;nose={x:w*0.5,y:h*0.50};fh={x:w*0.5,y:h*0.26};lb={x:w*0.5,y:h*0.60};}ctx.save();if(arType==="shades"){ctx.translate(cx,cy);ctx.rotate(ang);var sw=fw*0.36,sh=fw*0.20,gap=fw*0.08;ctx.fillStyle="rgba(10,10,15,0.9)";ctx.strokeStyle="#facc15";ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(-gap/2-sw,-sh/2,sw,sh,sh*0.3);ctx.fill();ctx.stroke();ctx.beginPath();ctx.roundRect(gap/2,-sh/2,sw,sh,sh*0.3);ctx.fill();ctx.stroke();ctx.beginPath();ctx.moveTo(-gap/2,-sh*0.1);ctx.lineTo(gap/2,-sh*0.1);ctx.stroke();}else if(arType==="puppy"){ctx.translate(fh.x,fh.y);ctx.rotate(ang);ctx.fillStyle="#8b5a2b";ctx.beginPath();ctx.ellipse(-fw*0.48,-fH*0.02,fw*0.16,fH*0.28,-0.35,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(fw*0.48,-fH*0.02,fw*0.16,fH*0.28,0.35,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();ctx.translate(nose.x,nose.y);ctx.rotate(ang);ctx.fillStyle="#1a1a1a";ctx.beginPath();ctx.ellipse(0,0,fw*0.13,fw*0.09,0,0,Math.PI*2);ctx.fill();ctx.restore();ctx.save();var mp=lb||{x:nose.x,y:nose.y+fw*0.26};ctx.translate(mp.x,mp.y);ctx.rotate(ang);var tl=mo?fw*0.30:fw*0.14+Math.sin(t*6)*fw*0.02;ctx.fillStyle="#ff5c8a";ctx.beginPath();ctx.roundRect(-fw*0.09,0,fw*0.18,tl,fw*0.09);ctx.fill();}else if(arType==="hearts"){var hs=fw*0.19*(1+Math.sin(t*7)*0.14);ctx.font=Math.round(hs)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("❤️",le.x,le.y);ctx.fillText("❤️",re.x,re.y);}else if(arType==="crown"){ctx.translate(fh.x,fh.y-fw*0.24);ctx.rotate(ang);ctx.font=Math.round(fw*0.48)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("👑",0,0);}else if(arType==="butterfly"){ctx.translate(fh.x,fh.y-fw*0.16);ctx.rotate(ang);ctx.font=Math.round(fw*0.18)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";for(var bi=0;bi<5;bi++){var ba=-2.6+bi*0.65;ctx.fillText("🦋",Math.cos(ba)*(fw*0.44),Math.sin(ba)*(fw*0.24)+Math.sin(t*6+bi)*6);}}else if(arType==="laser"){[le,re].forEach(function(eye){var grad=ctx.createLinearGradient(eye.x,eye.y,eye.x,h);grad.addColorStop(0,"rgba(255,255,255,0.95)");grad.addColorStop(0.15,"rgba(255,40,40,0.9)");grad.addColorStop(1,"rgba(255,0,80,0)");ctx.strokeStyle=grad;ctx.lineWidth=fw*0.09;ctx.beginPath();ctx.moveTo(eye.x,eye.y);ctx.lineTo(eye.x+(eye===le?-w*0.08:w*0.08),h);ctx.stroke();});}
   if(giftAr){ctx.restore();ctx.save();if(giftAr.type==="hat"){ctx.translate(fh.x,fh.y-fw*0.26);ctx.rotate(ang);ctx.font=Math.round(fw*0.56)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(giftAr.emoji,0,0);}else if(giftAr.type==="hearts"){var hs2=fw*0.22*(1+Math.sin(t*7)*0.15);ctx.font=Math.round(hs2)+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("😍",le.x,le.y);ctx.fillText("😍",re.x,re.y);}}
   ctx.restore();
 }
@@ -691,15 +748,15 @@ function drawFilteredFrame(vidId,canvId,isActiveFn){var video=$(vidId),canvas=$(
 function flipCam(){camFacing=camFacing==="user"?"environment":"user";latestLandmarks=null;if(camStream)camStream.getTracks().forEach(function(t){t.stop()});startBanduCam();}
 
 function setLen(l,el){camLen=l;camMode="VIDEO";document.querySelectorAll(".cam-modes span").forEach(function(s){s.classList.remove("active")});if(el)el.classList.add("active");$("recTimerBadge").style.display="block";$("recTimerBadge").innerText="⏱ "+fmtSec(l)+" Ready";$("recProgWrap").style.display="block";$("recProgressBar").style.width="0%";$("camMsg").innerText="Video Mode: "+fmtSec(l)+" (Tap button to record)";}
-function setMode(m,el){camMode=m;document.querySelectorAll(".cam-modes span").forEach(function(s){s.classList.remove("active")});if(el)el.classList.add("active");$("recTimerBadge").style.display="none";$("recProgWrap").style.display="none";if(m==="TEXT"){var c=document.createElement("canvas");c.width=720;c.height=960;var cx=c.getContext("2d"),g=cx.createLinearGradient(0,0,720,960);g.addColorStop(0,"#1e1b4b");g.addColorStop(1,"#050505");cx.fillStyle=g;cx.fillRect(0,0,720,960);closeBanduCamera();openStudio(c.toDataURL("image/jpeg",0.9),"image",true);}else $("camMsg").innerText="Filter: "+selectedFilter.name+" (FREE)";}
+function setMode(m,el){camMode=m;document.querySelectorAll(".cam-modes span").forEach(function(s){s.classList.remove("active")});if(el)el.classList.add("active");$("recTimerBadge").style.display="none";$("recProgWrap").style.display="none";if(m==="TEXT"){var c=document.createElement("canvas");c.width=720;c.height=960;var cx=c.getContext("2d"),g=cx.createLinearGradient(0,0,720,960);g.addColorStop(0,"#1e1b4b");g.addColorStop(1,"#050505");cx.fillStyle=g;cx.fillRect(0,0,720,960);window._tempPostFile=null;closeBanduCamera();openStudio(c.toDataURL("image/jpeg",0.9),"image",true);}else $("camMsg").innerText="Filter: "+selectedFilter.name+" (FREE)";}
 function setCamTab(t,el){document.querySelectorAll(".cam-tabs span").forEach(function(s){s.classList.remove("active")});el.classList.add("active");if(t==="LIVE"){$("camMsg").innerText="🔴 LIVE MODE - Tap button to Go Live";camMode="LIVE";}else{if(camMode==="LIVE")camMode="PHOTO";$("camMsg").innerText="Filter: "+selectedFilter.name+" (FREE)";}}
 function startCamTimer(){showToast("⏱ 3s Timer...");setTimeout(function(){if($("cameraPage").style.display==="flex")handleShutter();},3000);}
 function handleShutter(){if(camMode==="LIVE"){closeBanduCamera();openLiveCountdown();return;}if(camMode==="VIDEO"){toggleVideoRec();return;}takeBanduPhoto();}
 
-function toggleVideoRec(){var btn=$("recBtn"),ca=$("camAudioPlayer");if(!isRecording){try{var canvas=$("camCanvas"),stream=canvas.captureStream(24);recordedChunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=function(e){if(e.data.size>0)recordedChunks.push(e.data);};mediaRecorder.onstop=function(){clearInterval(recTimerInt);if(ca)ca.pause();var blob=new Blob(recordedChunks,{type:"video/webm"}),r=new FileReader();r.onload=function(ev){closeBanduCamera();openStudio(ev.target.result,"video");};r.readAsDataURL(blob);};mediaRecorder.start();if(ca&&ca.src&&selectedMusic)playAudioClip(ca,selectedMusic.audio,selectedMusic.start||0,selectedMusic.end||0);isRecording=true;btn.classList.add("recording");recSecondsLeft=camLen;var badge=$("recTimerBadge"),bar=$("recProgressBar");$("recProgWrap").style.display="block";badge.style.display="block";badge.innerText="🔴 "+fmtSec(recSecondsLeft)+" left";bar.style.width="0%";clearInterval(recTimerInt);recTimerInt=setInterval(function(){recSecondsLeft--;badge.innerText="🔴 "+fmtSec(recSecondsLeft)+" left";bar.style.width=Math.min(100,((camLen-recSecondsLeft)/camLen)*100)+"%";if(recSecondsLeft<=0){clearInterval(recTimerInt);if(isRecording)toggleVideoRec();}},1000);}catch(e){takeBanduPhoto();}}else{clearInterval(recTimerInt);isRecording=false;btn.classList.remove("recording");if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();}}
-function takeBanduPhoto(){var canvas=$("camCanvas");try{compressImage(canvas.toDataURL("image/jpeg",0.86),720,0.82,function(res){closeBanduCamera();openStudio(res,"image");});}catch(e){showToast("Photo failed",true);}}
+function toggleVideoRec(){var btn=$("recBtn"),ca=$("camAudioPlayer");if(!isRecording){try{var canvas=$("camCanvas"),stream=canvas.captureStream(24);recordedChunks=[];mediaRecorder=new MediaRecorder(stream);mediaRecorder.ondataavailable=function(e){if(e.data.size>0)recordedChunks.push(e.data);};mediaRecorder.onstop=function(){clearInterval(recTimerInt);if(ca)ca.pause();var blob=new Blob(recordedChunks,{type:"video/webm"});window._tempPostFile=blob;closeBanduCamera();openStudio(URL.createObjectURL(blob),"video");};mediaRecorder.start();if(ca&&ca.src&&selectedMusic)playAudioClip(ca,selectedMusic.audio,selectedMusic.start||0,selectedMusic.end||0);isRecording=true;btn.classList.add("recording");recSecondsLeft=camLen;var badge=$("recTimerBadge"),bar=$("recProgressBar");$("recProgWrap").style.display="block";badge.style.display="block";badge.innerText="🔴 "+fmtSec(recSecondsLeft)+" left";bar.style.width="0%";clearInterval(recTimerInt);recTimerInt=setInterval(function(){recSecondsLeft--;badge.innerText="🔴 "+fmtSec(recSecondsLeft)+" left";bar.style.width=Math.min(100,((camLen-recSecondsLeft)/camLen)*100)+"%";if(recSecondsLeft<=0){clearInterval(recTimerInt);if(isRecording)toggleVideoRec();}},1000);}catch(e){takeBanduPhoto();}}else{clearInterval(recTimerInt);isRecording=false;btn.classList.remove("recording");if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();}}
+function takeBanduPhoto(){var canvas=$("camCanvas");try{window._tempPostFile=null;compressImage(canvas.toDataURL("image/jpeg",0.86),720,0.82,function(res){closeBanduCamera();openStudio(res,"image");});}catch(e){showToast("Photo failed",true);}}
 
-// LIVE: 320x240 @ 15 FPS, SOLO DEFAULT (0 BOXES), METERED TURN, TRICKLE ICE, BIDIRECTIONAL GUEST CAM & AR GIFT EFFECTS
+// LIVEKIT CLOUD MULTI-GUEST SFU LIVE (320x240 @ 15fps)
 const LIVE_CAM_CONSTRAINTS={facingMode:"user",width:{ideal:320},height:{ideal:240},frameRate:{ideal:15,max:15}};
 function openLiveCountdown(){if(isLiveNow&&isLiveHost){resumeHostLive();return;}if(!navigator.onLine){showToast("📶 LIVE requires Data or WiFi!",true);return;}var m=$("liveCountModal"),n=$("liveCountNum"),c=3;n.innerText=c;m.classList.add("open");var ci=setInterval(function(){c--;if(c<=0){clearInterval(ci);m.classList.remove("open");startLive("GO_LIVE");}else n.innerText=c;},900);}
 function minimizeHostLive(){if(!isLiveNow||!isLiveHost)return;$("liveOverlay").style.display="none";$("liveMiniBar").style.display="block";}
@@ -707,7 +764,8 @@ function resumeHostLive(){if(isLiveNow&&isLiveHost){$("liveMiniBar").style.displ
 function fmtTime(sec){return String(Math.floor(sec/3600)).padStart(2,"0")+":"+String(Math.floor((sec%3600)/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");}
 function captureLiveSnap(){try{var v=$("liveVideo"),c=$("liveCanvas"),src=(selectedFilter.id!=="none"||activeGiftAR)?c:v;if(!src)return"";var w=src.videoWidth||src.width,h=src.videoHeight||src.height;if(!w||!h)return"";var sc=document.createElement("canvas");sc.width=320;sc.height=Math.round(h*(320/w));sc.getContext("2d").drawImage(src,0,0,sc.width,sc.height);return sc.toDataURL("image/jpeg",0.6);}catch(e){return"";}}
 function toggleLiveFilters(){var r=$("liveFiltersRow");r.style.display=(r.style.display==="none"||!r.style.display)?"flex":"none";}
-function updateHostLiveVisualMode(){
+
+async function updateHostLiveVisualMode(){
   if(!isLiveNow||!isLiveHost||!liveStream)return;
   var useCanv=(selectedFilter.id!=="none")||(!!activeGiftAR);
   $("liveHostRaw").style.display=useCanv?"none":"block";
@@ -715,8 +773,14 @@ function updateHostLiveVisualMode(){
   var targetTrack=null;
   if(useCanv){if(!liveCanvasStream)liveCanvasStream=$("liveCanvas").captureStream(15);targetTrack=liveCanvasStream.getVideoTracks()[0];}
   else targetTrack=liveStream.getVideoTracks()[0];
-  if(targetTrack){Object.values(rtcPeers).forEach(function(pc){var s=pc.getSenders().find(function(x){return x.track&&x.track.kind==="video";});if(s)s.replaceTrack(targetTrack).catch(function(){});});}
+  if(lkRoom&&targetTrack&&window.LivekitClient){
+    try{
+      if(lkVideoPub&&lkVideoPub.track){await lkVideoPub.track.replaceTrack(targetTrack);}
+      else{lkVideoPub=await lkRoom.localParticipant.publishTrack(targetTrack);}
+    }catch(e){}
+  }
 }
+
 function triggerLiveGiftEffect(g){
   if(!g||g.id===lastShownGiftId)return;lastShownGiftId=g.id;
   var ban=$("liveGiftBanner"),big=$("liveGiftBig");
@@ -730,7 +794,11 @@ function triggerLiveGiftEffect(g){
 function setLiveGuestLimit(n){liveGuestLimit=n;$("liveGuestBtn").innerText="🤝 "+n;document.querySelectorAll("#liveLimitBtns .chip").forEach(function(b){b.classList.toggle("active",parseInt(b.innerText,10)===n);});renderLiveGuestsGrid();if(isLiveHost)jpost("liveInteract",{hostPhone:currentUser,op:"setGuestLimit",guestLimit:n}).catch(function(){});showToast(n===0?"Solo LIVE (No guest boxes)":"Guest boxes set to "+n);}
 function attachGuestStreamsToSeats(){
   if(viewerCamStream&&$("liveGuestSelfVideo")){var sv=$("liveGuestSelfVideo");if(sv.srcObject!==viewerCamStream){sv.srcObject=viewerCamStream;sv.play().catch(function(){});}}
-  if(window._guestRemoteStream){var gv=document.querySelector('[id^="liveGuestVid_"]');if(gv&&gv.srcObject!==window._guestRemoteStream){gv.srcObject=window._guestRemoteStream;gv.muted=false;gv.play().catch(function(){$("liveUnmuteBtn").style.display="inline-block";});}}
+  liveActiveGuests.forEach(function(ag,idx){
+    if(ag.phone===currentUser)return;
+    var gid=ag.phone.replace("+",""),gt=lkGuestTracks[gid],el=$("liveGuestVid_"+idx);
+    if(gt&&gt.track&&el&&!el.srcObject){gt.track.attach(el);el.play().catch(function(){});}
+  });
 }
 function renderLiveGuestsGrid(){
   var g=$("liveGuestsGrid");if(!g)return;
@@ -751,109 +819,100 @@ function renderLiveGuestsGrid(){
 function requestJoinLiveGuest(){if(!currentLiveHost||isLiveHost)return;jpost("liveInteract",{hostPhone:currentLiveHost,op:"requestGuest",guestPhone:currentUser,guestName:userName}).catch(function(){});showToast("✋ Guest request sent!");}
 function approveLiveGuest(ph,nm){jpost("liveInteract",{hostPhone:currentUser,op:"approveGuest",guestPhone:ph,guestName:nm}).catch(function(){});showToast("🎙️ Approved "+nm);}
 
-function cleanupLiveRTC(){Object.values(rtcPeers).forEach(function(pc){try{pc.close();}catch(e){}});rtcPeers={};if(rtcUnsub){rtcUnsub();rtcUnsub=null;}if(viewerPC){try{viewerPC.close();}catch(e){}viewerPC=null;}if(viewerCamStream){viewerCamStream.getTracks().forEach(function(t){t.stop();});viewerCamStream=null;}window._guestRemoteStream=null;lastGuestRenderKey="";$("liveRemoteVideo").srcObject=null;$("liveGuestAudio").srcObject=null;}
-function unmuteLiveSound(){
-  var rv=$("liveRemoteVideo"),ga=$("liveGuestAudio");
-  if(rv){rv.muted=false;rv.volume=1;rv.play().catch(function(){});}
-  if(ga){ga.muted=false;ga.volume=1;ga.play().catch(function(){});}
-  document.querySelectorAll('[id^="liveGuestVid_"]').forEach(function(v){v.muted=false;v.play().catch(function(){});});
+function cleanupLiveKit(){
+  if(lkRoom){try{lkRoom.disconnect();}catch(e){}}
+  lkRoom=null;lkVideoPub=null;lkAudioPub=null;lkGuestTracks={};
+  if(viewerCamStream){viewerCamStream.getTracks().forEach(function(t){t.stop();});viewerCamStream=null;}
+  if($("liveAudioContainer"))$("liveAudioContainer").innerHTML="";
+  lastGuestRenderKey="";$("liveRemoteVideo").srcObject=null;$("liveGuestAudio").srcObject=null;
+}
+
+async function unmuteLiveSound(){
+  try{if(lkRoom)await lkRoom.startAudio();}catch(e){}
+  var rv=$("liveRemoteVideo");if(rv&&rv.srcObject){rv.muted=false;rv.volume=1;rv.play().catch(function(){});}
+  document.querySelectorAll("#liveAudioContainer audio").forEach(function(a){a.muted=false;a.volume=1;a.play().catch(function(){});});
   $("liveUnmuteBtn").style.display="none";showToast("🔊 LIVE Audio Active!");
 }
 
-function startHostWebRTCSignaling(){
-  if(!window._firebaseReady||!window._db||!liveStream)return;
-  try{
-    const{collection,onSnapshot,doc,setDoc}=window._firestore;
-    rtcUnsub=onSnapshot(collection(window._db,"live_rooms",currentUser,"peers"),function(snap){
-      snap.docChanges().forEach(async function(ch){
-        var peerId=ch.doc.id,data=ch.doc.data();if(!data)return;
-        if(data.offer&&!data.answer&&!rtcPeers[peerId]){
-          try{
-            var pc=new RTCPeerConnection({iceServers:turnIceServers});rtcPeers[peerId]=pc;rtcPeers[peerId]._iceIdx=0;
-            var useCanv=(selectedFilter.id!=="none")||(!!activeGiftAR);
-            var vidTrack=(useCanv&&liveCanvasStream)?liveCanvasStream.getVideoTracks()[0]:liveStream.getVideoTracks()[0];
-            if(vidTrack)pc.addTrack(vidTrack,liveStream);
-            liveStream.getAudioTracks().forEach(function(at){pc.addTrack(at,liveStream);});
-            pc.ontrack=function(ev){
-              if(ev.streams[0]){
-                if(ev.track.kind==="video"){window._guestRemoteStream=ev.streams[0];attachGuestStreamsToSeats();}
-                var ga=$("liveGuestAudio");if(ga){ga.srcObject=ev.streams[0];ga.muted=false;ga.play().catch(function(){$("liveUnmuteBtn").style.display="inline-block";});}
-              }
-            };
-            var hostIce=[];
-            pc.onicecandidate=function(e){if(e.candidate){hostIce.push(e.candidate.toJSON());setDoc(doc(window._db,"live_rooms",currentUser,"peers",peerId),{hostIce:hostIce},{merge:true}).catch(function(){});}};
-            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
-            var ans=await pc.createAnswer();await pc.setLocalDescription(ans);
-            await setDoc(doc(window._db,"live_rooms",currentUser,"peers",peerId),{answer:{type:ans.type,sdp:ans.sdp}},{merge:true});
-          }catch(e){}
-        }
-        var existing=rtcPeers[peerId];
-        if(existing&&Array.isArray(data.viewerIce)){
-          for(var i=existing._iceIdx||0;i<data.viewerIce.length;i++){await existing.addIceCandidate(new RTCIceCandidate(data.viewerIce[i])).catch(function(){});existing._iceIdx=i+1;}
-        }
-      });
-    });
-  }catch(e){}
-}
+async function connectLiveKitRoom(hostPhone,canPublish){
+  if(!window.LivekitClient){showToast("LiveKit SDK loading...",true);return;}
+  var roomName="bandu_live_"+hostPhone.replace("+","");
+  var myId=currentUser.replace("+","");
+  var tr=await jpost("livekitToken",{room:roomName,identity:myId,name:userName,canPublish:canPublish});
+  var td=await tr.json();
+  if(!tr.ok||!td.token){showToast(td.error||"LiveKit token error",true);return;}
+  if(lkRoom){try{lkRoom.disconnect();}catch(e){}}
+  const{Room,RoomEvent}=window.LivekitClient;
+  lkRoom=new Room({adaptiveStream:true,dynacast:true});
+  var hostId=hostPhone.replace("+","");
 
-async function startViewerWebRTC(hostPhone){
-  if(!window._firebaseReady||!window._db)return;
-  try{
-    const{doc,setDoc,onSnapshot}=window._firestore;
-    if(viewerPC){try{viewerPC.close();}catch(e){}viewerPC=null;}
-    if(rtcUnsub){rtcUnsub();rtcUnsub=null;}
-    var sessionPeerId=currentUser+"_"+(++rtcGen);
-    var pc=new RTCPeerConnection({iceServers:turnIceServers});viewerPC=pc;
-    if(viewerCamStream){viewerCamStream.getTracks().forEach(function(t){pc.addTrack(t,viewerCamStream);});}
-    else{pc.addTransceiver("video",{direction:"recvonly"});pc.addTransceiver("audio",{direction:"recvonly"});}
-    pc.ontrack=function(ev){
-      var rv=$("liveRemoteVideo"),ga=$("liveGuestAudio");
-      if(ev.streams[0]){
-        rv.srcObject=ev.streams[0];rv.muted=false;rv.volume=1;rv.style.display="block";$("liveViewerImg").style.display="none";
-        rv.play().catch(function(){$("liveUnmuteBtn").style.display="inline-block";});
-        if(ga){ga.srcObject=ev.streams[0];ga.muted=false;ga.play().catch(function(){$("liveUnmuteBtn").style.display="inline-block";});}
+  lkRoom.on(RoomEvent.TrackSubscribed,function(track,pub,part){
+    var pid=part.identity;
+    if(track.kind==="audio"){
+      var el=track.attach();el.autoplay=true;el.playsInline=true;el.volume=1;
+      $("liveAudioContainer").appendChild(el);
+      el.play().catch(function(){$("liveUnmuteBtn").style.display="inline-block";});
+    }else if(track.kind==="video"){
+      if(pid===hostId&&!isLiveHost){
+        var rv=$("liveRemoteVideo");track.attach(rv);rv.style.display="block";$("liveViewerImg").style.display="none";rv.play().catch(function(){});
+      }else if(pid!==myId){
+        lkGuestTracks[pid]={track:track,name:part.name||pid};
+        renderLiveGuestsGrid();
       }
-    };
-    var vIce=[],iceIdx=0;
-    pc.onicecandidate=function(e){if(e.candidate){vIce.push(e.candidate.toJSON());setDoc(doc(window._db,"live_rooms",hostPhone,"peers",sessionPeerId),{viewerIce:vIce},{merge:true}).catch(function(){});}};
-    var offer=await pc.createOffer();await pc.setLocalDescription(offer);
-    await setDoc(doc(window._db,"live_rooms",hostPhone,"peers",sessionPeerId),{offer:{type:offer.type,sdp:offer.sdp},viewerIce:[],at:Date.now()});
-    rtcUnsub=onSnapshot(doc(window._db,"live_rooms",hostPhone,"peers",sessionPeerId),async function(snap){
-      if(!snap.exists())return;var d=snap.data();
-      if(d.answer&&pc.signalingState==="have-local-offer")await pc.setRemoteDescription(new RTCSessionDescription(d.answer));
-      if(Array.isArray(d.hostIce)&&pc.remoteDescription){
-        for(var i=iceIdx;i<d.hostIce.length;i++){await pc.addIceCandidate(new RTCIceCandidate(d.hostIce[i])).catch(function(){});iceIdx=i+1;}
-      }
-    });
-  }catch(e){}
+    }
+  });
+  lkRoom.on(RoomEvent.TrackUnsubscribed,function(track,pub,part){
+    track.detach().forEach(function(el){if(el.parentNode&&el.parentNode.id==="liveAudioContainer")el.remove();});
+    if(track.kind==="video"&&part&&lkGuestTracks[part.identity]){delete lkGuestTracks[part.identity];renderLiveGuestsGrid();}
+  });
+  lkRoom.on(RoomEvent.ParticipantDisconnected,function(part){
+    if(part&&lkGuestTracks[part.identity]){delete lkGuestTracks[part.identity];renderLiveGuestsGrid();}
+  });
+  lkRoom.on(RoomEvent.AudioPlaybackStatusChanged,function(){
+    if(lkRoom&&!lkRoom.canPlaybackAudio)$("liveUnmuteBtn").style.display="inline-block";
+    else $("liveUnmuteBtn").style.display="none";
+  });
+
+  await lkRoom.connect(td.url,td.token);
+  lkRoom.startAudio().catch(function(){$("liveUnmuteBtn").style.display="inline-block";});
 }
 
 async function toggleViewerCamMic(){
-  if(viewerCamStream){viewerCamStream.getTracks().forEach(function(t){t.stop();});viewerCamStream=null;$("liveGuestTalkBtn").innerText="📹 Join Cam";showToast("Camera/Mic off");return;}
+  if(viewerCamStream){
+    if(lkRoom){try{if(lkVideoPub)await lkRoom.localParticipant.unpublishTrack(lkVideoPub.track);if(lkAudioPub)await lkRoom.localParticipant.unpublishTrack(lkAudioPub.track);}catch(e){}}
+    viewerCamStream.getTracks().forEach(function(t){t.stop();});viewerCamStream=null;lkVideoPub=null;lkAudioPub=null;$("liveGuestTalkBtn").innerText="📹 Join Cam";showToast("Camera/Mic off");return;
+  }
   try{
     viewerCamStream=await navigator.mediaDevices.getUserMedia({video:LIVE_CAM_CONSTRAINTS,audio:{echoCancellation:true,noiseSuppression:true}});
     $("liveGuestTalkBtn").innerText="📹 On Cam";isGuestJoined=true;
     await jpost("liveInteract",{hostPhone:currentLiveHost,op:"acceptInvite",guestPhone:currentUser,guestName:userName,guestAvatar:avatarUrl||""}).catch(function(){});
-    renderLiveGuestsGrid();await startViewerWebRTC(currentLiveHost);showToast("📹 Live on camera & mic!");
+    renderLiveGuestsGrid();
+    await connectLiveKitRoom(currentLiveHost,true);
+    lkVideoPub=await lkRoom.localParticipant.publishTrack(viewerCamStream.getVideoTracks()[0]);
+    lkAudioPub=await lkRoom.localParticipant.publishTrack(viewerCamStream.getAudioTracks()[0]);
+    showToast("📹 Live on camera & mic!");
   }catch(e){showToast("Camera/Mic permission needed",true);}
 }
 
 async function startLive(mode){
   if(!navigator.onLine){showToast("📶 LIVE requires Data or WiFi!",true);return;}
-  cleanupLiveRTC();initFaceMesh();await loadTurnIceServers();
+  cleanupLiveKit();initFaceMesh();
   isLiveNow=true;isLiveHost=true;isGuestJoined=false;currentLiveHost=currentUser;liveLikes=0;liveMicOn=true;liveGuestLimit=0;liveViewersList=[];liveActiveGuests=[];liveGuestReqs=[];activeGiftAR=null;lastShownGiftId=0;
   $("liveMiniBar").style.display="none";$("liveLikeCount").innerText="0";$("liveViewersCount").innerText="0";$("liveMicBtn").innerText="🎙️";$("liveGuestBtn").innerText="🤝 0";$("liveEndBtn").innerText="⏹ End Live";$("liveUnmuteBtn").style.display="none";$("liveFiltersRow").style.display="none";
   $("liveOverlay").style.display="flex";$("liveHostTools").style.display="flex";$("liveGuestTalkBtn").style.display="none";
   $("liveHostRaw").style.display="block";$("liveCanvas").style.display="none";$("liveRemoteVideo").style.display="none";$("liveViewerImg").style.display="none";
   renderFilters();renderLiveGuestsGrid();
-  $("liveStatus").innerText="🔴 LIVE NOW";$("liveCommentsBox").innerHTML='<div style="color:#a3e635">🔴 You are HOSTING LIVE! Tap screen to ❤️ Like.</div>';$("liveInfoNote").innerText="🔴 Broadcasting LIVE • Solo (Tap 🤝 for guests, ✨ for effects)";
+  $("liveStatus").innerText="🔴 LIVE NOW";$("liveCommentsBox").innerHTML='<div style="color:#a3e635">🔴 You are HOSTING LIVE! Tap screen to ❤️ Like.</div>';$("liveInfoNote").innerText="🔴 LiveKit HD LIVE • Solo (Tap 🤝 for guests, ✨ for effects)";
   liveSeconds=0;clearInterval(liveInt);liveInt=setInterval(function(){liveSeconds++;var t=fmtTime(liveSeconds);$("liveTimer").innerText=t;$("liveOverlayTimer").innerText=t;$("liveMiniTimer").innerText=t.slice(3);},1000);
   try{
     liveStream=await navigator.mediaDevices.getUserMedia({video:Object.assign({},LIVE_CAM_CONSTRAINTS,{facingMode:camFacing}),audio:{echoCancellation:true,noiseSuppression:true}});
     var lv=$("liveVideo"),hr=$("liveHostRaw");lv.srcObject=liveStream;lv.play();hr.srcObject=liveStream;hr.play();
     drawFilteredFrame("liveVideo","liveCanvas",function(){return isLiveNow&&isLiveHost;});
-    updateHostLiveVisualMode();startHostWebRTCSignaling();
-  }catch(e){showToast("Camera/mic permission needed",true);}
+    await connectLiveKitRoom(currentUser,true);
+    lkVideoPub=await lkRoom.localParticipant.publishTrack(liveStream.getVideoTracks()[0]);
+    lkAudioPub=await lkRoom.localParticipant.publishTrack(liveStream.getAudioTracks()[0]);
+    updateHostLiveVisualMode();
+  }catch(e){showToast("Live error: "+e.message,true);}
   if(mode!=="RESUME")jpost("liveStart",{phone:currentUser,name:userName,avatar:avatarUrl||"",guestLimit:0}).catch(function(){});
   clearInterval(livePingTimer);livePingTimer=setInterval(async function(){if(!isLiveNow||!isLiveHost)return;try{var r=await jpost("livePing",{phone:currentUser,snapshot:captureLiveSnap(),guestLimit:liveGuestLimit}),d=await r.json();if(d&&d.live){liveLikes=d.live.likes||liveLikes;liveViewersList=d.live.viewers||[];liveActiveGuests=d.live.activeGuests||[];liveGuestReqs=d.live.guestRequests||[];$("liveLikeCount").innerText=liveLikes.toLocaleString();$("liveViewersCount").innerText=liveViewersList.length;if(d.live.lastGift)triggerLiveGiftEffect(d.live.lastGift);renderLiveGuestsGrid();renderLiveCommentsFromList(d.live.comments||[]);}}catch(e){}},2500);
 }
@@ -861,15 +920,18 @@ async function startLive(mode){
 async function joinLiveStream(hostPhone,autoCam){
   if(hostPhone===currentUser){resumeHostLive();return;}
   var l=activeLives.find(function(x){return x.phone===hostPhone;});if(!l){showToast("Live ended",true);return;}
-  cleanupLiveRTC();await loadTurnIceServers();
+  cleanupLiveKit();
   isLiveNow=true;isLiveHost=false;isGuestJoined=!!autoCam;currentLiveHost=hostPhone;liveLikes=l.likes||0;liveGuestLimit=Number(l.guestLimit||0);liveViewersList=l.viewers||[];liveActiveGuests=l.activeGuests||[];lastShownGiftId=0;
   $("liveMiniBar").style.display="none";$("liveLikeCount").innerText=liveLikes.toLocaleString();$("liveViewersCount").innerText=liveViewersList.length;$("liveEndBtn").innerText="✕ Leave";$("liveUnmuteBtn").style.display="inline-block";
   $("liveOverlay").style.display="flex";$("liveHostTools").style.display="none";$("liveGuestTalkBtn").style.display=(liveGuestLimit>0||autoCam)?"inline-block":"none";
   $("liveHostRaw").style.display="none";$("liveCanvas").style.display="none";$("liveRemoteVideo").style.display="none";$("liveViewerImg").style.display="block";$("liveFiltersRow").style.display="none";
   if(l.snapshot)$("liveViewerImg").src=l.snapshot;$("liveInfoNote").innerText="👁 Watching "+l.name+" LIVE • Tap 🔊 Sound if muted";renderLiveGuestsGrid();renderLiveCommentsFromList(l.comments||[]);
   jpost("liveInteract",{hostPhone:hostPhone,op:"join",viewerPhone:currentUser,viewerName:userName,viewerAvatar:avatarUrl||""}).catch(function(){});
-  if(autoCam){try{viewerCamStream=await navigator.mediaDevices.getUserMedia({video:LIVE_CAM_CONSTRAINTS,audio:{echoCancellation:true,noiseSuppression:true}});$("liveGuestTalkBtn").innerText="📹 On Cam";renderLiveGuestsGrid();}catch(e){}}
-  await startViewerWebRTC(hostPhone);
+  try{
+    if(autoCam){viewerCamStream=await navigator.mediaDevices.getUserMedia({video:LIVE_CAM_CONSTRAINTS,audio:{echoCancellation:true,noiseSuppression:true}});$("liveGuestTalkBtn").innerText="📹 On Cam";renderLiveGuestsGrid();}
+    await connectLiveKitRoom(hostPhone,!!autoCam);
+    if(autoCam&&viewerCamStream&&lkRoom){lkVideoPub=await lkRoom.localParticipant.publishTrack(viewerCamStream.getVideoTracks()[0]);lkAudioPub=await lkRoom.localParticipant.publishTrack(viewerCamStream.getAudioTracks()[0]);}
+  }catch(e){}
   liveSeconds=Math.max(0,Math.floor((Date.now()-(l.startedAt||Date.now()))/1000));clearInterval(liveInt);liveInt=setInterval(function(){liveSeconds++;$("liveOverlayTimer").innerText=fmtTime(liveSeconds);},1000);
   clearInterval(livePingTimer);livePingTimer=setInterval(async function(){if(!isLiveNow||isLiveHost)return;try{var r=await fetch("/.netlify/functions/social?action=liveList"),list=await r.json(),cur=list.find(function(x){return x.phone===hostPhone;});if(!cur){stopLive();showToast("Host ended LIVE");return;}liveViewersList=cur.viewers||[];liveActiveGuests=cur.activeGuests||[];liveGuestLimit=Number(cur.guestLimit||0);$("liveGuestTalkBtn").style.display=(liveGuestLimit>0||isGuestJoined)?"inline-block":"none";$("liveViewersCount").innerText=liveViewersList.length;if(cur.lastGift)triggerLiveGiftEffect(cur.lastGift);renderLiveGuestsGrid();if(cur.snapshot&&$("liveRemoteVideo").style.display==="none")$("liveViewerImg").src=cur.snapshot;$("liveLikeCount").innerText=(cur.likes||0).toLocaleString();renderLiveCommentsFromList(cur.comments||[]);}catch(e){}},2500);
 }
@@ -880,7 +942,7 @@ function inviteLiveGuest(ph){var r=getUserRecord(ph);$("liveGuestModal").classLi
 function renderLiveCommentsFromList(arr){var box=$("liveCommentsBox");if(!box)return;box.innerHTML=arr.map(function(c){return'<div><b>'+esc(c.user)+':</b> '+esc(c.text)+'</div>';}).join("")||'<div style="color:#a3e635">🔴 Live chat open!</div>';box.scrollTop=box.scrollHeight;}
 async function flipLiveCam(){camFacing=camFacing==="user"?"environment":"user";latestLandmarks=null;if(liveStream)liveStream.getVideoTracks().forEach(function(t){t.stop();});try{var nv=await navigator.mediaDevices.getUserMedia({video:Object.assign({},LIVE_CAM_CONSTRAINTS,{facingMode:camFacing})}),nt=nv.getVideoTracks()[0];liveStream.removeTrack(liveStream.getVideoTracks()[0]);liveStream.addTrack(nt);$("liveVideo").srcObject=liveStream;$("liveVideo").play();$("liveHostRaw").srcObject=liveStream;$("liveHostRaw").play();updateHostLiveVisualMode();}catch(e){}}
 function toggleLiveMic(){liveMicOn=!liveMicOn;$("liveMicBtn").innerText=liveMicOn?"🎙️":"🔇";if(liveStream)liveStream.getAudioTracks().forEach(function(t){t.enabled=liveMicOn;});}
-function stopLive(){clearInterval(liveInt);clearInterval(livePingTimer);var wh=isLiveHost,ch=currentLiveHost;isLiveNow=false;isLiveHost=false;isGuestJoined=false;activeGiftAR=null;cleanupLiveRTC();if(liveStream){liveStream.getTracks().forEach(function(t){t.stop()});liveStream=null;}$("liveVideo").srcObject=null;$("liveHostRaw").srcObject=null;$("liveOverlay").style.display="none";$("liveMiniBar").style.display="none";$("liveStatus").innerText="Stream Ended — Withdraw Unlocked!";if(wh&&currentUser){jpost("liveEnd",{phone:currentUser}).catch(function(){});fetchActiveLives();}else if(ch&&currentUser){jpost("liveInteract",{hostPhone:ch,op:"leave",viewerPhone:currentUser}).catch(function(){});}showToast("⏹ LIVE ended");}
+function stopLive(){clearInterval(liveInt);clearInterval(livePingTimer);var wh=isLiveHost,ch=currentLiveHost;isLiveNow=false;isLiveHost=false;isGuestJoined=false;activeGiftAR=null;cleanupLiveKit();if(liveStream){liveStream.getTracks().forEach(function(t){t.stop()});liveStream=null;}$("liveVideo").srcObject=null;$("liveHostRaw").srcObject=null;$("liveOverlay").style.display="none";$("liveMiniBar").style.display="none";$("liveStatus").innerText="Stream Ended — Withdraw Unlocked!";if(wh&&currentUser){jpost("liveEnd",{phone:currentUser}).catch(function(){});fetchActiveLives();}else if(ch&&currentUser){jpost("liveInteract",{hostPhone:ch,op:"leave",viewerPhone:currentUser}).catch(function(){});}showToast("⏹ LIVE ended");}
 function likeLive(){liveLikes++;$("liveLikeCount").innerText=liveLikes.toLocaleString();var h=$("liveHeartBurst");if(h){h.classList.add("show");setTimeout(function(){h.classList.remove("show");},350);}if(currentLiveHost)jpost("liveInteract",{hostPhone:currentLiveHost,op:"like"}).catch(function(){});}
 function sendLiveGift(amt,label,emoji,gType){if(coins<amt){showToast("Not enough coins",true);return;}coins-=amt;var cShare=Math.round(amt*0.75);if(!currentLiveHost||currentLiveHost===currentUser){creatorEarn+=cShare;appEarnings+=(amt-cShare);}saveAll();$("liveGiftsSheet").classList.remove("open");var gObj={id:Date.now(),emoji:emoji||"🎁",label:label,sender:userName,type:gType||"float"};triggerLiveGiftEffect(gObj);var box=$("liveCommentsBox");box.innerHTML+='<div style="color:#facc15">🎁 '+esc(userName)+' sent '+esc(label)+'!</div>';box.scrollTop=box.scrollHeight;if(currentLiveHost)jpost("liveInteract",{hostPhone:currentLiveHost,op:"gift",amount:amt,label:label,emoji:emoji,giftType:gType,senderName:userName}).catch(function(){});showToast("🎁 Sent "+label);}
 function addLiveComment(){var inp=$("liveCommentInput");if(!inp.value.trim())return;if(containsBadContent(inp.value)){showToast("❌ Blocked",true);return;}var txt=inp.value.trim();inp.value="";var box=$("liveCommentsBox");box.innerHTML+='<div><b>'+esc(userName)+':</b> '+esc(txt)+'</div>';box.scrollTop=box.scrollHeight;if(currentLiveHost)jpost("liveInteract",{hostPhone:currentLiveHost,op:"comment",comment:{user:userName,text:txt}}).catch(function(){});}
