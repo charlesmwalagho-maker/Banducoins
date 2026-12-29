@@ -2,67 +2,84 @@
 <html>
 <head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin - Banducoins</title>
+<title>Admin Control - Banducoins</title>
 <style>
-body{font-family:sans-serif;background:#0f172a;color:white;padding:20px;max-width:500px;margin:auto}
-input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
+body{font-family:sans-serif;background:#0f172a;color:white;padding:16px;max-width:520px;margin:auto}
+input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:none;font-size:15px;box-sizing:border-box}
 input{background:#1e293b;color:white}button{background:#22c55e;color:white;font-weight:bold;cursor:pointer}
-.dark{background:#334155}.sm{padding:8px 12px;font-size:13px;width:auto;margin-top:6px}.card{background:#1e293b;padding:14px;border-radius:12px;margin-top:10px}
+.dark{background:#334155}.red{background:#e11d48}.gold{background:#facc15;color:#000}.sm{padding:8px 10px;font-size:12px;width:auto;margin:4px 4px 0 0}
+.card{background:#1e293b;padding:12px;border-radius:12px;margin-top:10px}.card img{max-width:100%;max-height:180px;border-radius:8px;margin-top:6px;display:block}
 </style>
 </head>
 <body>
-<h2>🛡️ Banducoins Admin</h2>
-<p>Approve M-Pesa coins, pay out creator requests &amp; view users.</p>
-<input id="phone" placeholder="Player Phone e.g. +254712345678">
-<input id="coins" type="number" placeholder="Coins to add e.g. 450">
+<h2>🛡️ Banducoins Master Admin</h2>
 <input id="adminPass" type="password" placeholder="Admin password">
+<button class="gold" onclick="loadDashboard()">🔄 Load Full Admin Dashboard</button>
+<div id="stats"></div>
+
+<h3>🎤 Pending Artist Approvals (ID + Agreement)</h3>
+<div id="pendingArtists"></div>
+
+<h3>🎬 Recent Posts (24h Takedown &amp; 3 Strikes)</h3>
+<div id="postsList"></div>
+
+<h3>💸 Creator Payout Requests</h3>
+<div id="payouts"></div>
+
+<h3>👥 Users &amp; Bans Control</h3>
+<div id="usersList"></div>
+
+<h3>🪙 Manual Add Coins</h3>
+<input id="phone" placeholder="Phone e.g. +254712345678">
+<input id="coins" type="number" placeholder="Coins e.g. 450">
 <button onclick="approve()">✅ Approve &amp; Add Coins</button>
 <div id="msg"></div>
 
-<button class="dark" onclick="loadPayouts()">💸 Load Creator Payout Requests</button>
-<div id="payouts"></div>
-
-<button class="dark" onclick="loadUsers()">👥 Load Registered Users</button>
-<div id="users"></div>
-
 <script>
-async function approve(){
-  const phone = document.getElementById('phone').value;
-  const coins = document.getElementById('coins').value;
+async function loadDashboard(){
+  const r = await fetch('/.netlify/functions/social?action=adminOverview');
+  const d = await r.json();
+  document.getElementById('stats').innerHTML = `<div class="card">Users: <b>${d.usersCount}</b> | Posts: <b>${d.postsCount}</b> | Channels: <b>${d.channelsCount}</b> | Pending Payouts: <b>${d.payoutsCount}</b></div>`;
+  document.getElementById('pendingArtists').innerHTML = (d.pendingArtists||[]).length
+    ? d.pendingArtists.map(u => `<div class="card"><b>${u.name}</b> (${u.phone})<br>ID: <b>${u.nationalId}</b> | Signed: <b>${u.signatureName}</b>${u.audiomackLink?`<br>Audiomack: <a href="${u.audiomackLink}" target="_blank" style="color:#facc15">${u.audiomackLink}</a>`:''}${u.idPhoto?`<img src="${u.idPhoto}">`:''}${u.audiomackProof?`<img src="${u.audiomackProof}">`:''}<button class="sm" onclick="decideArtist('${u.phone}',true)">✅ Approve</button><button class="sm red" onclick="decideArtist('${u.phone}',false)">❌ Reject</button></div>`).join('')
+    : '<div class="card">No pending artists.</div>';
+  document.getElementById('postsList').innerHTML = (d.posts||[]).slice(0,25).map(p => `<div class="card"><b>${p.user||p.phone}</b> (${p.phone})<br><small>${p.caption||'(Media post)'} • 👁 ${p.views||0} • 🪙 ${p.paidViews||0} paid • ${p.time||''}</small><br><button class="sm red" onclick="strikeUser('${p.phone}',${p.createdAt||0})">⚠️ Delete + Strike (1→Delete, 2→7d Block, 3→Ban)</button></div>`).join('');
+  document.getElementById('usersList').innerHTML = (d.users||[]).slice(0,50).map(u => `<div class="card"><b>${u.name}</b> (${u.phone}) — Strikes: <b>${u.strikes||0}/3</b> ${u.bannedPermanent?'🚫 BANNED':(u.blockedUntil>Date.now()?'⏳ BLOCKED':'')}<br><button class="sm dark" onclick="unbanUser('${u.phone}')">🔓 Unban / Clear Strikes</button></div>`).join('');
+  loadPayouts();
+}
+async function decideArtist(phone, approve){
   const adminPass = document.getElementById('adminPass').value;
-  document.getElementById('msg').innerHTML = 'Approving...';
-  const res = await fetch('/.netlify/functions/approve', {
-    method: 'POST',
-    body: JSON.stringify({ phone, coins: Number(coins), adminPass })
-  });
+  await fetch('/.netlify/functions/social', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'adminApproveArtist', phone, approve, adminPass}) });
+  loadDashboard();
+}
+async function strikeUser(phone, createdAt){
+  const reason = prompt('Reason (e.g. DStv clip, TikTok watermark, stolen upload):','Copyright / Watermark / Stolen');
+  if(!reason) return;
+  const adminPass = document.getElementById('adminPass').value;
+  const r = await fetch('/.netlify/functions/social', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'adminStrike', phone, createdAt, reason, adminPass}) });
+  const d = await r.json();
+  alert(d.message || 'Done');
+  loadDashboard();
+}
+async function unbanUser(phone){
+  const adminPass = document.getElementById('adminPass').value;
+  await fetch('/.netlify/functions/social', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'adminUnban', phone, adminPass}) });
+  loadDashboard();
+}
+async function approve(){
+  const phone = document.getElementById('phone').value, coins = document.getElementById('coins').value, adminPass = document.getElementById('adminPass').value;
+  const res = await fetch('/.netlify/functions/approve', { method:'POST', body:JSON.stringify({ phone, coins:Number(coins), adminPass }) });
   const data = await res.json();
-  document.getElementById('msg').innerHTML = data.success
-    ? '<div class="card">✅ Approved! New balance: '+data.newBalance+' coins</div>'
-    : '<div class="card">❌ '+ (data.error || 'Failed') +'</div>';
+  document.getElementById('msg').innerHTML = data.success ? `<div class="card">✅ New balance: ${data.newBalance}</div>` : `<div class="card">❌ ${data.error}</div>`;
 }
 async function loadPayouts(){
-  const r = await fetch('/.netlify/functions/social?action=payouts');
-  const list = await r.json();
-  document.getElementById('payouts').innerHTML = list.length
-    ? list.map(x => `<div class="card"><b>${x.phone}</b> — ${x.coins} coins = <b>KSH ${x.ksh}</b><br><small>${x.status.toUpperCase()} • ${x.at}</small>${x.status==='pending'?`<br><button class="sm" onclick="markPaid('${x.id}')">✅ Mark Paid</button>`:''}</div>`).join('')
-    : '<div class="card">No payout requests yet.</div>';
+  const r = await fetch('/.netlify/functions/social?action=payouts'), list = await r.json();
+  document.getElementById('payouts').innerHTML = list.length ? list.map(x => `<div class="card"><b>${x.phone}</b> — ${x.coins} coins = <b>KSH ${x.ksh}</b><br><small>${x.status.toUpperCase()} • ${x.at}</small>${x.status==='pending'?`<br><button class="sm" onclick="markPaid('${x.id}')">✅ Mark Paid</button>`:''}</div>`).join('') : '<div class="card">No payouts.</div>';
 }
 async function markPaid(id){
   const adminPass = document.getElementById('adminPass').value;
-  const r = await fetch('/.netlify/functions/social', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'markPayoutPaid', id, adminPass })
-  });
-  const d = await r.json();
-  if(!r.ok) alert(d.error || 'Failed');
-  else loadPayouts();
-}
-async function loadUsers(){
-  const r = await fetch('/.netlify/functions/social?action=users');
-  const list = await r.json();
-  document.getElementById('users').innerHTML = `<div class="card">Total Users: <b>${list.length}</b></div>` +
-    list.map(u => `<div class="card"><b>${u.name}</b> (${u.phone})<br><small>${(u.followers||[]).length} followers</small></div>`).join('');
+  await fetch('/.netlify/functions/social', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'markPayoutPaid', id, adminPass}) });
+  loadPayouts();
 }
 </script>
 </body>
